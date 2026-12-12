@@ -1,0 +1,3289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planejador & Validador de Protocolos — Victor X3 (PerkinElmer)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js para gráficos interativos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) para leitura e exportação de planilhas Excel com fórmulas nativas -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: {
+              800: '#1E3A8A',
+              900: '#0F172A',
+              950: '#090D16',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Estilos personalizados para controles deslizantes e interações da placa */
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #CBD5E1;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #1E3A8A;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #0F172A;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #1E3A8A;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+
+    /* Evita seleção de texto ao arrastar o mouse na placa de 96 poços */
+    .plate-grid-container {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .well-cell {
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .well-cell:hover {
+      transform: scale(1.08);
+      z-index: 10;
+    }
+
+    /* Barra de rolagem discreta para a tabela de ciclos */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- Cabeçalho Científico -->
+  <header class="bg-navy-900 text-white border-b border-slate-800 shadow-sm sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Ícone SVG de Placa / Bioluminescência -->
+        <div class="w-10 h-10 rounded-xl bg-navy-800 border border-blue-400/30 flex items-center justify-center shrink-0 shadow-inner">
+          <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <circle cx="7.5" cy="8.5" r="1.2" fill="currentColor" />
+            <circle cx="12" cy="8.5" r="1.2" fill="currentColor" />
+            <circle cx="16.5" cy="8.5" r="1.2" fill="currentColor" />
+            <circle cx="7.5" cy="12.5" r="1.2" fill="currentColor" />
+            <circle cx="12" cy="12.5" r="1.2" fill="currentColor" />
+            <circle cx="16.5" cy="12.5" r="1.2" fill="currentColor" />
+            <circle cx="7.5" cy="16.2" r="1.2" fill="currentColor" />
+            <circle cx="12" cy="16.2" r="1.2" fill="currentColor" />
+            <circle cx="16.5" cy="16.2" r="1.2" fill="currentColor" />
+          </svg>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">
+              Planejador & Validador — Victor X3
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-blue-500/20 text-blue-200 border border-blue-400/30">
+              PerkinElmer
+            </span>
+          </div>
+          <p class="text-xs text-slate-300 truncate">
+            Simulador cinético (OD600 + CPS) & processador de planilhas em bancada
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0">
+        <!-- Seletor de Modo: Planejador vs. Processador de Planilhas -->
+        <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700">
+          <button
+            id="btnTabPlanner"
+            type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-800 text-white shadow-xs transition cursor-pointer"
+          >
+            Planejador de Protocolo
+          </button>
+          <button
+            id="btnTabProcessor"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-300 hover:text-white transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Processar Planilha (.xlsx)
+          </button>
+        </div>
+
+        <button
+          id="btnResetDefaults"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+          title="Restaurar parâmetros originais (39 poços, 45 leituras, 30s agitação)"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Restaurar Padrão
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- ======================================================================= -->
+    <!-- ABA 1: PLANEJADOR & VALIDADOR DE PROTOCOLOS                             -->
+    <!-- ======================================================================= -->
+    <div id="viewPlanner" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ===================================================================== -->
+      <!-- COLUNA ESQUERDA: PAINEL DE CONTROLES DO PROTOCOLO (5 colunas)         -->
+      <!-- ===================================================================== -->
+      <section class="lg:col-span-5 space-y-5">
+
+        <!-- Card 1: Meta de Duração & Horário -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center">1</span>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Meta de Tempo & Horário</h2>
+            </div>
+            <span id="badgeMetaFormatada" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 text-navy-800 border border-blue-200">
+              120 min (2h 00m)
+            </span>
+          </div>
+
+          <!-- Slider Meta de Tempo (30 a 240 min) -->
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs text-slate-600">
+              <label for="inputMetaTempo" class="font-medium">Duração total desejada das leituras</label>
+              <span class="font-mono text-slate-500">30 min – 4h (240 min)</span>
+            </div>
+            <input
+              id="inputMetaTempo"
+              type="range"
+              min="30"
+              max="240"
+              step="5"
+              value="120"
+              class="w-full"
+            />
+            <!-- Botões rápidos de Meta de Tempo -->
+            <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5 pt-1">
+              <button type="button" data-meta="30" class="preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 transition cursor-pointer">30m</button>
+              <button type="button" data-meta="60" class="preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 transition cursor-pointer">1h</button>
+              <button type="button" data-meta="90" class="preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 transition cursor-pointer">1h30</button>
+              <button type="button" data-meta="120" class="preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-navy-800 bg-navy-800 text-white transition cursor-pointer">2h</button>
+              <button type="button" data-meta="150" class="preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 transition cursor-pointer">2h30</button>
+              <button type="button" data-meta="180" class="preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 transition cursor-pointer">3h</button>
+              <button type="button" data-meta="240" class="preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 transition cursor-pointer">4h</button>
+            </div>
+          </div>
+
+          <!-- Hora de Início e Tolerância -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-100">
+            <div>
+              <label for="inputHoraInicio" class="block text-xs font-semibold text-slate-700 mb-1">
+                Hora prevista de início
+              </label>
+              <input
+                id="inputHoraInicio"
+                type="time"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy-800 focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="inputTolerancia" class="text-xs font-semibold text-slate-700">
+                  Margem de tolerância
+                </label>
+                <span id="labelTolerancia" class="font-mono text-xs font-bold text-navy-800">± 3 min</span>
+              </div>
+              <input
+                id="inputTolerancia"
+                type="range"
+                min="1"
+                max="10"
+                step="1"
+                value="3"
+                class="w-full mt-2"
+              />
+              <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                <span>±1m</span>
+                <span>±5m</span>
+                <span>±10m</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Quantidade de Poços -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center">2</span>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Poços na Placa (96 poços)</h2>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input
+                id="inputNumeroPocosNum"
+                type="number"
+                min="1"
+                max="96"
+                value="39"
+                class="w-16 px-2 py-1 text-right font-mono text-sm font-bold rounded-lg border border-slate-300 bg-slate-50 text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800"
+              />
+              <span class="text-xs font-medium text-slate-500">poços</span>
+            </div>
+          </div>
+
+          <input
+            id="inputNumeroPocosRange"
+            type="range"
+            min="1"
+            max="96"
+            step="1"
+            value="39"
+            class="w-full mb-3"
+          />
+
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-2">
+            Predefinições rápidas de bancada:
+          </p>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button type="button" data-wells="21" class="preset-wells-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 text-left transition cursor-pointer">
+              21 poços <span class="block text-[10px] font-normal text-slate-500">Protocolo antigo</span>
+            </button>
+            <button type="button" data-wells="33" class="preset-wells-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 text-left transition cursor-pointer">
+              33 poços <span class="block text-[10px] font-normal text-slate-500">30 am. + 3 brancos</span>
+            </button>
+            <button type="button" data-wells="36" class="preset-wells-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 text-left transition cursor-pointer">
+              36 poços <span class="block text-[10px] font-normal text-slate-500">3 linhas (A01–C12)</span>
+            </button>
+            <button type="button" data-wells="39" class="preset-wells-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-navy-800 bg-navy-800 text-white text-left transition cursor-pointer">
+              39 poços <span class="block text-[10px] font-normal text-blue-200">Atual (A01–D03)</span>
+            </button>
+            <button type="button" data-wells="48" class="preset-wells-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 text-left transition cursor-pointer">
+              48 poços <span class="block text-[10px] font-normal text-slate-500">Meia placa (A–D)</span>
+            </button>
+            <button type="button" data-wells="96" class="preset-wells-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 text-left transition cursor-pointer">
+              96 poços <span class="block text-[10px] font-normal text-slate-500">Placa completa</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 3: Parâmetros do Software Victor X3 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-navy-900 text-white text-xs font-bold flex items-center justify-center">3</span>
+            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Parâmetros no Software Victor X3</h2>
+          </div>
+
+          <!-- Number of repeats -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <label for="inputLeiturasNum" class="text-xs font-bold text-slate-800">Number of repeats (Leituras)</label>
+                <p class="text-[11px] text-slate-500">Quantidade de ciclos cinéticos programados</p>
+              </div>
+              <input
+                id="inputLeiturasNum"
+                type="number"
+                min="2"
+                max="200"
+                value="45"
+                class="w-20 px-2.5 py-1.5 text-right font-mono text-sm font-bold rounded-lg border border-slate-300 bg-white text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800"
+              />
+            </div>
+            <input
+              id="inputLeiturasRange"
+              type="range"
+              min="2"
+              max="200"
+              step="1"
+              value="45"
+              class="w-full"
+            />
+          </div>
+
+          <!-- Shaking duration -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <label for="inputAgitacaoNum" class="text-xs font-bold text-slate-800">Shaking duration (Agitação)</label>
+                <p class="text-[11px] text-slate-500">Agitação orbital antes de cada ciclo (segundos)</p>
+              </div>
+              <div class="flex items-center gap-1">
+                <input
+                  id="inputAgitacaoNum"
+                  type="number"
+                  min="0"
+                  max="300"
+                  value="30"
+                  class="w-20 px-2.5 py-1.5 text-right font-mono text-sm font-bold rounded-lg border border-slate-300 bg-white text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800"
+                />
+                <span class="text-xs font-mono text-slate-500">s</span>
+              </div>
+            </div>
+            <input
+              id="inputAgitacaoRange"
+              type="range"
+              min="0"
+              max="300"
+              step="5"
+              value="30"
+              class="w-full"
+            />
+          </div>
+
+          <!-- Delay between repeats -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <label for="inputDelayNum" class="text-xs font-bold text-slate-800">Delay between repeats (Espera)</label>
+                <p class="text-[11px] text-slate-500">Pausa adicional entre o fim de um ciclo e o próximo</p>
+              </div>
+              <div class="flex items-center gap-1">
+                <input
+                  id="inputDelayNum"
+                  type="number"
+                  min="0"
+                  max="600"
+                  value="0"
+                  class="w-20 px-2.5 py-1.5 text-right font-mono text-sm font-bold rounded-lg border border-slate-300 bg-white text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800"
+                />
+                <span class="text-xs font-mono text-slate-500">s</span>
+              </div>
+            </div>
+            <input
+              id="inputDelayRange"
+              type="range"
+              min="0"
+              max="600"
+              step="1"
+              value="0"
+              class="w-full"
+            />
+          </div>
+
+          <!-- Measurement times OD600 e CPS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="selectIntegracaoOD" class="text-xs font-bold text-slate-800">
+                  Absorbance @ 600
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-navy-800 cursor-pointer">
+                  <input id="chkOdAtivo" type="checkbox" checked class="rounded text-navy-800 focus:ring-navy-800" />
+                  Ativo
+                </label>
+              </div>
+              <select
+                id="selectIntegracaoOD"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy-800 disabled:opacity-50 disabled:bg-slate-100"
+              >
+                <option value="0.5">0,5 s / poço</option>
+                <option value="1.0">1,0 s / poço (Rápido)</option>
+                <option value="1.5">1,5 s / poço</option>
+                <option value="2.0" selected>2,0 s / poço (Padrão)</option>
+                <option value="3.0">3,0 s / poço</option>
+              </select>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="selectIntegracaoCPS" class="text-xs font-bold text-slate-800">
+                  CPS Luminometry
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 cursor-pointer">
+                  <input id="chkCpsAtivo" type="checkbox" checked class="rounded text-emerald-600 focus:ring-emerald-600" />
+                  Ativo
+                </label>
+              </div>
+              <select
+                id="selectIntegracaoCPS"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy-800 disabled:opacity-50 disabled:bg-slate-100"
+              >
+                <option value="0.5">0,5 s / poço</option>
+                <option value="1.0" selected>1,0 s / poço (Padrão)</option>
+                <option value="1.5">1,5 s / poço</option>
+                <option value="2.0">2,0 s / poço</option>
+                <option value="3.0">3,0 s / poço</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- COLUNA DIREITA: VALIDAÇÃO, BANCADA, PLACA, GRÁFICO E TABELA (7 cols)  -->
+      <!-- ===================================================================== -->
+      <section class="lg:col-span-7 space-y-6">
+
+        <!-- 1. BANNER DE VALIDAÇÃO INTELIGENTE & AUTO-AJUSTE -->
+        <div id="validationCard" class="rounded-2xl border-2 p-5 shadow-sm transition-colors duration-200 bg-red-50 border-red-300">
+          <div class="flex flex-col sm:flex-row sm:items-start gap-3.5">
+            <div id="validationIconWrap" class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-red-100 text-red-700">
+              <!-- Ícone atualizado via JS -->
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span id="validationBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-red-600 text-white">
+                  INVÁLIDO — TEMPO EXCEDIDO
+                </span>
+                <span id="validationDiffPill" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-white/80 border border-red-200 text-red-800">
+                  +37,4 min acima da meta
+                </span>
+              </div>
+              <h2 id="validationTitle" class="text-base sm:text-lg font-extrabold text-slate-900 mt-2">
+                O ensaio ultrapassará sua meta de 120 min
+              </h2>
+              <p id="validationMessage" class="text-sm text-slate-700 mt-1 leading-relaxed">
+                Com 39 poços e 45 leituras, o ensaio levará 157,4 min — excedendo sua meta de 120 min em +37,4 min.
+              </p>
+            </div>
+          </div>
+
+          <!-- Métricas Principais (4 KPIs) -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 pt-4 border-t border-black/10">
+            <div class="bg-white/90 rounded-xl p-3 border border-black/5">
+              <p class="text-[11px] font-semibold text-slate-500">Tempo por Ciclo</p>
+              <p id="kpiTempoCicloMin" class="font-mono text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">3,58 min</p>
+              <p id="kpiTempoCicloSeg" class="font-mono text-[11px] text-slate-500">214,7 s</p>
+            </div>
+
+            <div class="bg-white/90 rounded-xl p-3 border border-black/5">
+              <p class="text-[11px] font-semibold text-slate-500">Duração Leituras (Eixo X)</p>
+              <p id="kpiDuracaoLeituras" class="font-mono text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">157,4 min</p>
+              <p id="kpiDuracaoLeiturasHM" class="font-mono text-[11px] text-slate-500">2h 37min</p>
+            </div>
+
+            <div class="bg-white/90 rounded-xl p-3 border border-black/5">
+              <p class="text-[11px] font-semibold text-slate-500">Ocupação Total Máquina</p>
+              <p id="kpiOcupacaoTotal" class="font-mono text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">158,3 min</p>
+              <p id="kpiAquecimento" class="font-mono text-[11px] text-slate-500">incl. +55s inicial</p>
+            </div>
+
+            <div class="bg-white/90 rounded-xl p-3 border border-black/5">
+              <p class="text-[11px] font-semibold text-slate-500">Leituras Ideais p/ Meta</p>
+              <p id="kpiLeiturasIdeais" class="font-mono text-base sm:text-lg font-extrabold text-navy-800 mt-0.5">35 leituras</p>
+              <p id="kpiLeiturasIdeaisTempo" class="font-mono text-[11px] text-slate-500">≈ 121,6 min</p>
+            </div>
+          </div>
+
+          <!-- Botões de Solução Rápida (1 Clique) -->
+          <div class="mt-4 pt-3 border-t border-black/10">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">
+              Soluções Automáticas (1 clique):
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                id="btnAutoAjustarLeituras"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white shadow-sm transition cursor-pointer"
+              >
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                Ajustar Nº de Leituras para a Meta
+              </button>
+
+              <button
+                id="btnTravarCiclo3"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-sm transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5 text-navy-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+                </svg>
+                Travar Ciclo em 3,0 min
+              </button>
+
+              <button
+                id="btnTravarCiclo4"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-sm transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5 text-navy-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+                </svg>
+                Travar Ciclo em 4,0 min
+              </button>
+            </div>
+
+            <!-- Aviso contextual caso 3,0 min exija reduzir integração OD600 -->
+            <div id="boxAvisoCiclo3" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <p id="textoAvisoCiclo3" class="leading-relaxed">
+                  Com 39 poços e integração OD600 de 2,0 s, o ciclo mínimo físico é de 3,58 min (214,7 s). Reduza a integração de OD600 para 1,0 s para alcançar ciclos de 3,0 min.
+                </p>
+                <button
+                  id="btnAplicarOD1sCiclo3"
+                  type="button"
+                  class="shrink-0 px-3 py-1.5 rounded-lg font-bold bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer"
+                >
+                  Aplicar OD600 = 1,0 s e Travar 3,0 min
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1B. PLANEJADOR DE TEMPO POR CICLO (CADÊNCIA: 30 S, 1 MIN, 2, 3, 4 MIN...) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-mono text-[11px] font-extrabold uppercase">
+                  Cadência
+                </span>
+                <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                  Planejador de Tempo por Ciclo (30 s, 1 min, 2, 3, 4 min...)
+                </h2>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Escolha o intervalo desejado entre leituras e verifique se o Victor X3 consegue executá-lo
+              </p>
+            </div>
+            <span id="badgeCadenciaAlvoAtual" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-sky-50 text-sky-900 border border-sky-200 self-start sm:self-auto">
+              Alvo: 3 min (180 s)
+            </span>
+          </div>
+
+          <!-- Botões Rápidos de Cadência Alvo -->
+          <div>
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-2">
+              Intervalos pré-definidos entre leituras:
+            </p>
+            <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">
+              <button type="button" data-cycle-sec="30" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer">30 seg</button>
+              <button type="button" data-cycle-sec="60" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer">1 min</button>
+              <button type="button" data-cycle-sec="120" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer">2 min</button>
+              <button type="button" data-cycle-sec="180" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-sky-700 bg-sky-700 text-white transition cursor-pointer">3 min</button>
+              <button type="button" data-cycle-sec="240" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer">4 min</button>
+              <button type="button" data-cycle-sec="300" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer">5 min</button>
+              <button type="button" data-cycle-sec="360" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer">6 min</button>
+              <button type="button" data-cycle-sec="480" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer">8 min</button>
+              <button type="button" data-cycle-sec="600" class="preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer">10 min</button>
+            </div>
+          </div>
+
+          <!-- Controle Personalizado de Cadência (Segundos + Equivalente em Minutos) -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label for="inputCadenciaAlvoRange" class="text-xs font-bold text-slate-800">
+                Cadência personalizada (15 s a 900 s / 15 min):
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="inputCadenciaAlvoNum"
+                  type="number"
+                  min="15"
+                  max="900"
+                  step="1"
+                  value="180"
+                  class="w-20 px-2.5 py-1 text-right font-mono text-sm font-bold rounded-lg border border-slate-300 bg-white text-navy-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
+                />
+                <span class="text-xs font-mono text-slate-500">s</span>
+                <span id="labelCadenciaEquivalenteMin" class="font-mono text-xs font-semibold text-sky-800 bg-sky-100/80 px-2 py-0.5 rounded-md">
+                  = 3,00 min
+                </span>
+              </div>
+            </div>
+            <input
+              id="inputCadenciaAlvoRange"
+              type="range"
+              min="15"
+              max="900"
+              step="5"
+              value="180"
+              class="w-full"
+            />
+          </div>
+
+          <!-- Diagnóstico de Viabilidade Física do Ciclo Selecionado -->
+          <div id="cycleFeasibilityBox" class="rounded-xl border p-4 bg-amber-50/80 border-amber-300 transition-colors">
+            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div class="space-y-1.5 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="cycleFeasibilityBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-600 text-white">
+                    VIÁVEL COM OTIMIZAÇÃO
+                  </span>
+                  <span id="cycleFeasibilitySpecs" class="font-mono text-xs font-bold text-slate-700">
+                    Delay = 5 s • 41 leituras
+                  </span>
+                </div>
+                <p id="cycleFeasibilityText" class="text-xs sm:text-sm text-slate-800 leading-relaxed">
+                  Carregando diagnóstico...
+                </p>
+              </div>
+
+              <button
+                id="btnAplicarCadenciaAlvo"
+                type="button"
+                class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white shadow-sm transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                <span id="btnAplicarCadenciaAlvoLabel">Otimizar e Aplicar</span>
+              </button>
+            </div>
+
+            <!-- 3 Referências Físicas da Placa Atual -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 pt-3 border-t border-black/10 text-xs">
+              <div class="bg-white/90 rounded-lg px-2.5 py-1.5 border border-black/5">
+                <span class="text-[10px] font-semibold text-slate-500 block">Mínimo c/ config. atual (Delay 0s)</span>
+                <span id="diagMinAtual" class="font-mono font-bold text-slate-900">214,7 s (3,58 min)</span>
+              </div>
+              <div class="bg-white/90 rounded-lg px-2.5 py-1.5 border border-black/5">
+                <span class="text-[10px] font-semibold text-slate-500 block">Mínimo físico otimizado (0,5s / 0s)</span>
+                <span id="diagMinOtimizado" class="font-mono font-bold text-sky-900">111,0 s (1,85 min)</span>
+              </div>
+              <div class="bg-white/90 rounded-lg px-2.5 py-1.5 border border-black/5">
+                <span class="text-[10px] font-semibold text-slate-500 block">Máx. poços nesta cadência</span>
+                <span id="diagMaxPocos" class="font-mono font-bold text-emerald-800">68 poços</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabela Comparativa Interativa de Cadências (30 s até 10 min) -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Comparativo Rápido de Cadências (30 s a 10 min)
+              </h3>
+              <span id="cycleTableContextLabel" class="font-mono text-[11px] text-slate-500">
+                Para 39 poços • Meta: 120 min
+              </span>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+              <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+                    <tr>
+                      <th class="py-2 px-3">Cadência</th>
+                      <th class="py-2 px-3">Status</th>
+                      <th class="py-2 px-3">Delay (s)</th>
+                      <th class="py-2 px-3">Leituras</th>
+                      <th class="py-2 px-3">Duração Total</th>
+                      <th class="py-2 px-3 text-right">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cycleComparisonTableBody" class="divide-y divide-slate-100 text-xs text-slate-800">
+                    <!-- Linhas renderizadas via JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. CARTÃO "O QUE DIGITAR NO SOFTWARE DO VICTOR X3" -->
+        <div class="bg-navy-900 text-white rounded-2xl border border-slate-800 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-blue-300">
+                O que digitar no software do Victor X3
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Valores exatos para preencher no protocolo do equipamento
+              </p>
+            </div>
+            <button
+              id="btnCopiarProtocolo"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-navy-950 transition cursor-pointer self-start sm:self-auto"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+              </svg>
+              Copiar Resumo do Protocolo
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
+            <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3">
+              <span class="text-[11px] text-slate-400 block">Number of repeats</span>
+              <span id="cardRepeats" class="font-mono text-xl font-extrabold text-emerald-400">45</span>
+            </div>
+
+            <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3">
+              <span class="text-[11px] text-slate-400 block">Shaking duration</span>
+              <span id="cardShaking" class="font-mono text-xl font-extrabold text-white">30 s</span>
+            </div>
+
+            <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3">
+              <span class="text-[11px] text-slate-400 block">Delay between repeats</span>
+              <span id="cardDelay" class="font-mono text-xl font-extrabold text-amber-300">0 s</span>
+            </div>
+
+            <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3">
+              <span class="text-[11px] text-slate-400 block">OD600 Meas. time</span>
+              <span id="cardODTime" class="font-mono text-base font-bold text-blue-200">2,0 s</span>
+            </div>
+
+            <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3">
+              <span class="text-[11px] text-slate-400 block">CPS Meas. time</span>
+              <span id="cardCPSTime" class="font-mono text-base font-bold text-blue-200">1,0 s</span>
+            </div>
+
+            <div class="bg-blue-950/90 border border-blue-500/40 rounded-xl p-3">
+              <span class="text-[11px] text-blue-300 block">Término Previsto</span>
+              <span id="cardHoraTermino" class="font-mono text-xl font-extrabold text-white">--:--</span>
+              <span id="cardIntervaloHorario" class="font-mono text-[10px] text-blue-300 block mt-0.5">Início --:--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. ANATOMIA VISUAL DO CICLO (BARRA SEGMENTADA) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                Anatomia Física de 1 Ciclo no Victor X3
+              </h2>
+              <p class="text-xs text-slate-500">
+                Varredura completa da placa em OD600 → troca de filtro (12,8 s) → varredura em CPS
+              </p>
+            </div>
+            <span id="badgeTotalCicloAnatomia" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 self-start sm:self-auto">
+              Total: 214,7 s (3,58 min)
+            </span>
+          </div>
+
+          <!-- Barra Horizontal Proporcional -->
+          <div id="cycleAnatomyBar" class="w-full h-8 rounded-xl overflow-hidden flex bg-slate-100 border border-slate-200 shadow-inner">
+            <!-- Segmentos renderizados dinamicamente via JS -->
+          </div>
+
+          <!-- Legenda Detalhada dos 6 Estágios -->
+          <div id="cycleAnatomyLegend" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-4 text-xs">
+            <!-- Itens renderizados dinamicamente via JS -->
+          </div>
+        </div>
+
+        <!-- 4. MAPA INTERATIVO DA PLACA DE 96 POÇOS (A01 a H12) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                Mapa Interativo da Placa (96 Poços)
+              </h2>
+              <p class="text-xs text-slate-500">
+                Clique ou arraste sobre os poços para marcar/desmarcar (clique em A–H ou 01–12 para linha/coluna)
+              </p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-amber-400 border border-amber-600 inline-block"></span>
+                Brancos (A01–A03)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-navy-800 border border-navy-950 inline-block"></span>
+                Amostras
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-slate-100 border border-slate-300 inline-block"></span>
+                Vazio
+              </span>
+            </div>
+          </div>
+
+          <!-- Grade 8x12 da Placa -->
+          <div class="plate-grid-container overflow-x-auto pb-1">
+            <div id="plateGridWrapper" class="min-w-[460px] bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <!-- Renderizado via JS -->
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600">
+            <span id="plateSelectionSummary" class="font-medium">
+              <strong>39 poços</strong> selecionados (3 brancos + 36 amostras) • 3 saltos de linha (+7,3 s)
+            </span>
+            <button
+              id="btnOrdenarSequencial"
+              type="button"
+              class="text-xs font-semibold text-navy-800 hover:underline cursor-pointer"
+            >
+              Realinhar sequencialmente a partir de A01
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. GRÁFICO INTERATIVO: LEITURAS VS. DURAÇÃO TOTAL -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                Curva de Planejamento: Leituras × Duração Total
+              </h2>
+              <p class="text-xs text-slate-500">
+                Relação linear entre <span class="font-mono">Number of repeats</span> e tempo acumulado (min) vs. sua meta
+              </p>
+            </div>
+            <span id="chartLegendStatus" class="text-xs font-bold text-slate-600">
+              Meta: 120 min
+            </span>
+          </div>
+
+          <div class="relative w-full h-64 sm:h-72">
+            <canvas id="protocolChart"></canvas>
+          </div>
+        </div>
+
+        <!-- 6. TABELA DE CRONOGRAMA DOS CICLOS & EXPORTAÇÃO PARA GRÁFICO -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                Cronograma dos Ciclos (Eixo X para Gráficos)
+              </h2>
+              <p class="text-xs text-slate-500">
+                Tempos reais acumulados para colar no Excel, GraphPad Prism ou Origin
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg cursor-pointer">
+                <input id="chkVirgulaDecimal" type="checkbox" checked class="rounded text-navy-800 focus:ring-navy-800" />
+                Vírgula decimal (PT-BR)
+              </label>
+
+              <button
+                id="btnCopiarColunaTempo"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white shadow-sm transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <rect x="9" y="9" width="13" height="13" rx="2" />
+                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                </svg>
+                Copiar Coluna de Tempo (min) para Excel/Prism
+              </button>
+
+              <button
+                id="btnBaixarCsvCronograma"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+                </svg>
+                Baixar .CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="max-h-72 overflow-y-auto custom-scrollbar">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-100 sticky top-0 z-10 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+                  <tr>
+                    <th class="py-2.5 px-3">Ciclo</th>
+                    <th class="py-2.5 px-3">Tempo Relativo (min)</th>
+                    <th class="py-2.5 px-3">Tempo (s)</th>
+                    <th class="py-2.5 px-3">Horário OD600 (1º poço)</th>
+                    <th class="py-2.5 px-3">Horário CPS (1º poço)</th>
+                  </tr>
+                </thead>
+                <tbody id="scheduleTableBody" class="divide-y divide-slate-100 font-mono text-xs text-slate-800">
+                  <!-- Linhas geradas via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- ABA 2: PROCESSADOR DE PLANILHAS VICTOR X3 (.XLSX / .XLS / .CSV / .TXT)  -->
+    <!-- ======================================================================= -->
+    <div id="viewProcessor" class="hidden space-y-6">
+      <!-- Card de Upload & Configuração dos Brancos -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800">
+                100% Local & Auditável
+              </span>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+                Processador de Resultados Victor X3 (PerkinElmer)
+              </h2>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1">
+              Separa automaticamente <strong>OD600</strong>, <strong>CPS</strong> e a razão <strong>CPS/OD600</strong> em abas distintas (ciclos nas linhas × poços nas colunas) com fórmulas nativas do Excel/Google Planilhas.
+            </p>
+          </div>
+
+          <button
+            id="btnBackToPlanner"
+            type="button"
+            class="self-start md:self-auto px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 transition cursor-pointer"
+          >
+            ← Voltar ao Planejador
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-5 items-stretch">
+          <!-- Zona de Drag & Drop -->
+          <div class="lg:col-span-8">
+            <label
+              id="dropZoneVictor"
+              for="inputFileVictor"
+              class="flex flex-col items-center justify-center w-full h-full min-h-[168px] border-2 border-dashed border-slate-300 hover:border-navy-800 bg-slate-50 hover:bg-blue-50/40 rounded-2xl p-6 text-center transition cursor-pointer"
+            >
+              <div class="w-12 h-12 rounded-2xl bg-navy-900 text-emerald-400 flex items-center justify-center mb-3 shadow-sm">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </div>
+              <p class="text-sm font-bold text-slate-900">
+                Arraste sua planilha do Victor X3 aqui ou <span class="text-navy-800 underline">clique para selecionar</span>
+              </p>
+              <p class="text-xs text-slate-500 mt-1">
+                Aceita arquivos brutos <span class="font-mono font-semibold">.xlsx</span>, <span class="font-mono font-semibold">.xls</span>, <span class="font-mono font-semibold">.csv</span> ou <span class="font-mono font-semibold">.txt</span> (ex.: <span class="font-mono">16-11-2026_LBPsoxR_100uM-PQ.xlsx</span>)
+              </p>
+              <span id="loadedFileNameBadge" class="hidden mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                Arquivo carregado
+              </span>
+              <input id="inputFileVictor" type="file" accept=".xlsx,.xls,.csv,.txt" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Configuração dos Poços de Branco -->
+          <div class="lg:col-span-4 bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between space-y-3">
+            <div>
+              <label for="inputBlankWells" class="block text-xs font-bold uppercase tracking-wider text-slate-800 mb-1">
+                Poços de Branco (Blank)
+              </label>
+              <p class="text-[11px] text-slate-500 mb-2">
+                A média destes poços será descontada em cada ciclo via fórmula <span class="font-mono">MÉDIA/AVERAGE</span>.
+              </p>
+              <input
+                id="inputBlankWells"
+                type="text"
+                value="A01, A02, A03"
+                placeholder="Ex.: A01, A02, A03"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-sm font-bold text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-800"
+              />
+            </div>
+
+            <button
+              id="btnReprocessBlanks"
+              type="button"
+              class="w-full px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white transition cursor-pointer"
+            >
+              Recalcular Desconto de Branco
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel de Resultados Processados (Exibido após carregar o arquivo) -->
+      <div id="processorResultsPanel" class="hidden space-y-6">
+        <!-- Banner de Auditoria do Tempo de Ciclo & Download -->
+        <div class="bg-navy-900 text-white rounded-2xl border border-slate-800 p-5 shadow-sm">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="space-y-1">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                Auditoria Concluída
+              </span>
+              <h3 id="procSummaryTitle" class="text-base sm:text-lg font-extrabold text-white">
+                45 ciclos × 39 poços detectados
+              </h3>
+              <p id="procCycleAuditText" class="text-xs sm:text-sm text-slate-300">
+                Intervalo real entre leituras de ciclo: calculando...
+              </p>
+            </div>
+
+            <button
+              id="btnDownloadProcessedXlsx"
+              type="button"
+              class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-extrabold bg-emerald-500 hover:bg-emerald-400 text-navy-950 shadow-md transition cursor-pointer"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              Baixar Planilha Processada (.xlsx com Fórmulas)
+            </button>
+          </div>
+
+          <!-- 4 Cards de Auditoria Rápida -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-800">
+            <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/80">
+              <span class="text-[11px] text-slate-400 block">Intervalo Real / Ciclo</span>
+              <span id="procKpiCycleMin" class="font-mono text-lg font-extrabold text-emerald-400">-- min</span>
+              <span id="procKpiCycleSec" class="font-mono text-[11px] text-slate-400 block">-- s</span>
+            </div>
+
+            <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/80">
+              <span class="text-[11px] text-slate-400 block">Duração Total (Ciclo 1 → N)</span>
+              <span id="procKpiTotalDur" class="font-mono text-lg font-extrabold text-white">-- min</span>
+              <span id="procKpiCyclesCount" class="font-mono text-[11px] text-slate-400 block">-- leituras</span>
+            </div>
+
+            <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/80">
+              <span class="text-[11px] text-slate-400 block">Poços Medidos</span>
+              <span id="procKpiWellsCount" class="font-mono text-lg font-extrabold text-blue-300">-- poços</span>
+              <span id="procKpiWellsRange" class="font-mono text-[11px] text-slate-400 block">A01–...</span>
+            </div>
+
+            <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/80">
+              <span class="text-[11px] text-slate-400 block">Brancos Descontados</span>
+              <span id="procKpiBlanks" class="font-mono text-sm font-extrabold text-amber-300 mt-1 block">A01, A02, A03</span>
+              <span class="font-mono text-[10px] text-slate-400 block">Fórmula MÉDIA/AVERAGE</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pré-visualização Interativa das Tabelas Geradas -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">
+                Pré-visualização dos Dados Processados
+              </h3>
+              <p class="text-xs text-slate-500">
+                Alterne entre as abas para conferir os valores antes de baixar o arquivo <span class="font-mono">.xlsx</span>
+              </p>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-preview-tab="od_sub" class="proc-preview-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white cursor-pointer">OD600 (Descontado)</button>
+              <button type="button" data-preview-tab="od_raw" class="proc-preview-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">OD600 (Bruto)</button>
+              <button type="button" data-preview-tab="cps_sub" class="proc-preview-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">CPS (Descontado)</button>
+              <button type="button" data-preview-tab="cps_raw" class="proc-preview-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">CPS (Bruto)</button>
+              <button type="button" data-preview-tab="ratio_sub" class="proc-preview-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Razão CPS/OD600</button>
+            </div>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="max-h-96 overflow-auto custom-scrollbar">
+              <table class="w-full text-left border-collapse">
+                <thead id="procPreviewHead" class="bg-slate-100 sticky top-0 z-10 border-b border-slate-200 font-mono text-[11px] font-bold text-slate-700">
+                </thead>
+                <tbody id="procPreviewBody" class="divide-y divide-slate-100 font-mono text-xs text-slate-800">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Rodapé Técnico -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>
+        Modelo calibrado para <strong>PerkinElmer Victor X3</strong> • Varredura sequencial OD600 (600 nm) + Troca de filtro (12,79 s) + Bioluminescência (CPS).
+      </p>
+      <p class="font-mono text-[11px] text-slate-400">
+        T_ciclo = T_OD + 12,79s + T_CPS + 25,67s + T_agit + Delay
+      </p>
+    </div>
+  </footer>
+
+  <!-- Toast de Notificação (Substitui alert/confirm) -->
+  <div
+    id="toastNotification"
+    class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 max-w-sm bg-navy-900 text-white px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2.5 text-xs font-medium"
+  >
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toastMessage">Ação concluída!</span>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- LÓGICA DA APLICAÇÃO (MODELO FÍSICO-TEMPORAL + UI INTERATIVA)            -->
+  <!-- ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -----------------------------------------------------------------------
+      // 1. ESTADO CENTRAL E UTILITÁRIOS DE FORMATAÇÃO
+      // -----------------------------------------------------------------------
+      const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+      const COLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+      function getCurrentHHMM() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      const state = {
+        numeroPocos: 39,
+        metaTempoMin: 120,
+        numeroLeituras: 45,
+        tempoAgitacaoSeg: 30,
+        delayEntreCiclosSeg: 0,
+        odAtivo: true,
+        cpsAtivo: true,
+        tempoIntegracaoOD: 2.0,
+        tempoIntegracaoCPS: 1.0,
+        cadenciaAlvoSeg: 180,
+        toleranciaMin: 3,
+        horaInicio: getCurrentHHMM(),
+        selectedWells: new Set(), // Índices 0..95 (0 = A01, 95 = H12)
+        usarVirgulaDecimal: true,
+      };
+
+      // Inicializa os primeiros 39 poços (A01..D03)
+      function setSequentialWells(count) {
+        const clamped = Math.max(1, Math.min(96, count));
+        state.selectedWells.clear();
+        for (let i = 0; i < clamped; i++) {
+          state.selectedWells.add(i);
+        }
+        state.numeroPocos = clamped;
+      }
+
+      setSequentialWells(39);
+
+      function wellIndexToName(idx) {
+        const r = Math.floor(idx / 12);
+        const c = (idx % 12) + 1;
+        return `${ROWS[r]}${String(c).padStart(2, '0')}`;
+      }
+
+      function getSelectedWellsDescription() {
+        const sorted = Array.from(state.selectedWells).sort((a, b) => a - b);
+        if (sorted.length === 0) return 'nenhum poço';
+        if (sorted.length === 1) return wellIndexToName(sorted[0]);
+        const isContiguousFromStart = sorted[0] === 0 && sorted[sorted.length - 1] === sorted.length - 1;
+        if (isContiguousFromStart) {
+          return `${wellIndexToName(sorted[0])}–${wellIndexToName(sorted[sorted.length - 1])}`;
+        }
+        return `${wellIndexToName(sorted[0])}…${wellIndexToName(sorted[sorted.length - 1])} (${sorted.length} poços)`;
+      }
+
+      function fmtNum(val, decimals = 2, useComma = true) {
+        if (val === null || val === undefined || Number.isNaN(val)) return '—';
+        const str = Number(val).toFixed(decimals);
+        return useComma ? str.replace('.', ',') : str;
+      }
+
+      function formatarMinutosParaHM(totalMin) {
+        const roundedMin = Math.round(totalMin);
+        const h = Math.floor(roundedMin / 60);
+        const m = roundedMin % 60;
+        if (h === 0) return `${m}min`;
+        return `${h}h ${String(m).padStart(2, '0')}min`;
+      }
+
+      function parseHoraInicioToSeconds(hhmm) {
+        if (!hhmm || !hhmm.includes(':')) return 0;
+        const [hh, mm] = hhmm.split(':').map((n) => parseInt(n, 10) || 0);
+        return hh * 3600 + mm * 60;
+      }
+
+      function formatSecondsAsClock(totalSeconds, includeSeconds = false) {
+        const secInDay = ((Math.round(totalSeconds) % 86400) + 86400) % 86400;
+        const hh = Math.floor(secInDay / 3600);
+        const mm = Math.floor((secInDay % 3600) / 60);
+        const ss = secInDay % 60;
+        const base = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        return includeSeconds ? `${base}:${String(ss).padStart(2, '0')}` : base;
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        const toastEl = document.getElementById('toastNotification');
+        const msgEl = document.getElementById('toastMessage');
+        if (!toastEl || !msgEl) return;
+
+        msgEl.textContent = message;
+        toastEl.classList.remove('translate-y-20', 'opacity-0');
+        toastEl.classList.add('translate-y-0', 'opacity-100');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('translate-y-0', 'opacity-100');
+          toastEl.classList.add('translate-y-20', 'opacity-0');
+        }, 3200);
+      }
+
+      function copyTextToClipboard(text, successMessage) {
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.left = '-9999px';
+          document.body.appendChild(textarea);
+          textarea.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          if (ok) {
+            showToast(successMessage);
+            return;
+          }
+        } catch (err) {
+          // Fallback abaixo
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMessage));
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. MODELO FÍSICO-TEMPORAL CALIBRADO DO VICTOR X3
+      // -----------------------------------------------------------------------
+      function calcularMetricasProtocolo(overrideParams = {}) {
+        const numeroPocos = overrideParams.numeroPocos ?? state.numeroPocos;
+        const numeroLeituras = overrideParams.numeroLeituras ?? state.numeroLeituras;
+        const tempoAgitacaoSeg = overrideParams.tempoAgitacaoSeg ?? state.tempoAgitacaoSeg;
+        const delayEntreCiclosSeg = overrideParams.delayEntreCiclosSeg ?? state.delayEntreCiclosSeg;
+        const odAtivo = overrideParams.odAtivo ?? state.odAtivo;
+        const cpsAtivo = overrideParams.cpsAtivo ?? state.cpsAtivo;
+        const tempoIntegracaoOD = overrideParams.tempoIntegracaoOD ?? state.tempoIntegracaoOD;
+        const tempoIntegracaoCPS = overrideParams.tempoIntegracaoCPS ?? state.tempoIntegracaoCPS;
+
+        // Saltos entre linhas na placa de 96 poços (2,44 s por mudança de linha)
+        const saltosDeLinha = Math.floor((numeroPocos - 1) / 12);
+
+        // Varredura completa de OD600
+        const varreduraODSeg = odAtivo
+          ? (numeroPocos - 1) * (tempoIntegracaoOD + 0.24) + saltosDeLinha * 2.44
+          : 0;
+
+        // Troca mecânica da roda de filtros OD600 -> CPS e retorno ao A01 (quando ambos estão ativos)
+        const trocaFiltroSeg = odAtivo && cpsAtivo ? 12.79 : 0;
+
+        // Varredura completa de CPS
+        const varreduraCPSSeg = cpsAtivo
+          ? (numeroPocos - 1) * (tempoIntegracaoCPS + 0.222) + saltosDeLinha * 2.44
+          : 0;
+
+        // Reposicionamento mecânico inter-ciclos e leitura inicial do poço A01
+        const retornoPlacaOverheadSeg = 25.67;
+
+        // Tempo total de 1 ciclo em segundos e minutos
+        const tempoCicloSeg =
+          varreduraODSeg +
+          trocaFiltroSeg +
+          varreduraCPSSeg +
+          retornoPlacaOverheadSeg +
+          tempoAgitacaoSeg +
+          delayEntreCiclosSeg;
+
+        const tempoCicloMin = tempoCicloSeg / 60;
+
+        // Tempo inicial de aquecimento e primeira agitação antes do Ciclo 1
+        const aquecimentoInicialSeg = 24.64 + tempoAgitacaoSeg;
+
+        // Duração das leituras (Ciclo 1 ao Ciclo N -> Eixo X dos gráficos)
+        const duracaoLeiturasMin = (numeroLeituras - 1) * tempoCicloMin;
+
+        // Duração total de ocupação da máquina
+        const duracaoTotalEquipamentoMin = duracaoLeiturasMin + aquecimentoInicialSeg / 60;
+
+        // Número de leituras ideal para bater na metaTempoMin
+        const leiturasIdeais = Math.max(
+          2,
+          Math.min(200, Math.round((state.metaTempoMin * 60) / tempoCicloSeg) + 1)
+        );
+        const duracaoIdealMin = (leiturasIdeais - 1) * tempoCicloMin;
+
+        return {
+          numeroPocos,
+          numeroLeituras,
+          tempoAgitacaoSeg,
+          delayEntreCiclosSeg,
+          odAtivo,
+          cpsAtivo,
+          tempoIntegracaoOD,
+          tempoIntegracaoCPS,
+          saltosDeLinha,
+          varreduraODSeg,
+          trocaFiltroSeg,
+          varreduraCPSSeg,
+          retornoPlacaOverheadSeg,
+          tempoCicloSeg,
+          tempoCicloMin,
+          aquecimentoInicialSeg,
+          duracaoLeiturasMin,
+          duracaoTotalEquipamentoMin,
+          leiturasIdeais,
+          duracaoIdealMin,
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. PLANEJADOR DE TEMPO POR CICLO (30 S, 1 MIN, 2, 3, 4 MIN...)
+      // -----------------------------------------------------------------------
+      function formatarCadenciaLabel(seg) {
+        if (seg < 60) return `${seg} seg`;
+        if (seg % 60 === 0) return `${seg / 60} min`;
+        return `${fmtNum(seg / 60, 2)} min (${seg} s)`;
+      }
+
+      function avaliarCadenciaAlvo(alvoSeg) {
+        const mAtualSemDelay = calcularMetricasProtocolo({ delayEntreCiclosSeg: 0 });
+        const cicloAtualSemDelay = mAtualSemDelay.tempoCicloSeg;
+
+        // Mínimo físico absoluto para a placa atual (integração mínima 0,5 s e agitação 0 s)
+        const mMinAbsoluto = calcularMetricasProtocolo({
+          delayEntreCiclosSeg: 0,
+          tempoIntegracaoOD: 0.5,
+          tempoIntegracaoCPS: 0.5,
+          tempoAgitacaoSeg: 0,
+        });
+        const cicloMinAbsoluto = mMinAbsoluto.tempoCicloSeg;
+
+        // Capacidade máxima de poços que cabem dentro de alvoSeg (em modo otimizado)
+        let maxPocosPossiveis = 0;
+        for (let n = 96; n >= 1; n--) {
+          const mTest = calcularMetricasProtocolo({
+            numeroPocos: n,
+            delayEntreCiclosSeg: 0,
+            tempoIntegracaoOD: 0.5,
+            tempoIntegracaoCPS: 0.5,
+            tempoAgitacaoSeg: 0,
+          });
+          if (mTest.tempoCicloSeg <= alvoSeg + 0.05) {
+            maxPocosPossiveis = n;
+            break;
+          }
+        }
+
+        // Caso 1: Viável direto apenas ajustando Delay between repeats
+        if (alvoSeg >= cicloAtualSemDelay - 0.05) {
+          const delayNecessario = Math.max(0, Math.round(alvoSeg - cicloAtualSemDelay));
+          const cicloRealSeg = cicloAtualSemDelay + delayNecessario;
+          const repeats = Math.max(
+            2,
+            Math.min(200, Math.round((state.metaTempoMin * 60) / cicloRealSeg) + 1)
+          );
+          const duracaoTotalMin = ((repeats - 1) * cicloRealSeg) / 60;
+
+          return {
+            status: 'viable',
+            alvoSeg,
+            delayNecessario,
+            repeats,
+            cicloRealSeg,
+            duracaoTotalMin,
+            cicloAtualSemDelay,
+            cicloMinAbsoluto,
+            maxPocosPossiveis,
+            otimizacao: {
+              tempoIntegracaoOD: state.tempoIntegracaoOD,
+              tempoIntegracaoCPS: state.tempoIntegracaoCPS,
+              tempoAgitacaoSeg: state.tempoAgitacaoSeg,
+              delayEntreCiclosSeg: delayNecessario,
+              numeroLeituras: repeats,
+            },
+            resumoAjuste: `Delay = ${delayNecessario} s • ${repeats} leituras`,
+            explicacao: `Programe Delay between repeats = ${delayNecessario} s e Number of repeats = ${repeats} para fechar sua meta de ${state.metaTempoMin} min (duração real: ${fmtNum(duracaoTotalMin, 1)} min / ${formatarMinutosParaHM(duracaoTotalMin)}).`,
+          };
+        }
+
+        // Caso 2: Viável com otimização (reduzindo integração OD/CPS e/ou tempo de agitação)
+        if (alvoSeg >= cicloMinAbsoluto - 0.05) {
+          let optOD = state.tempoIntegracaoOD;
+          let optCPS = state.tempoIntegracaoCPS;
+          let optAgit = state.tempoAgitacaoSeg;
+          const ajustesDesc = [];
+
+          // Passo A: Tenta reduzir integração para 1,0 s mantendo agitação atual
+          let testOD = state.odAtivo ? Math.min(optOD, 1.0) : optOD;
+          let testCPS = state.cpsAtivo ? Math.min(optCPS, 1.0) : optCPS;
+          let mTest = calcularMetricasProtocolo({
+            delayEntreCiclosSeg: 0,
+            tempoIntegracaoOD: testOD,
+            tempoIntegracaoCPS: testCPS,
+            tempoAgitacaoSeg: optAgit,
+          });
+
+          if (mTest.tempoCicloSeg > alvoSeg + 0.05) {
+            // Passo B: Tenta reduzir integração para 0,5 s mantendo agitação atual
+            testOD = state.odAtivo ? Math.min(optOD, 0.5) : optOD;
+            testCPS = state.cpsAtivo ? Math.min(optCPS, 0.5) : optCPS;
+            mTest = calcularMetricasProtocolo({
+              delayEntreCiclosSeg: 0,
+              tempoIntegracaoOD: testOD,
+              tempoIntegracaoCPS: testCPS,
+              tempoAgitacaoSeg: optAgit,
+            });
+          }
+
+          if (state.odAtivo && testOD < optOD) {
+            optOD = testOD;
+            ajustesDesc.push(`OD600 = ${fmtNum(optOD, 1)} s`);
+          }
+          if (state.cpsAtivo && testCPS < optCPS) {
+            optCPS = testCPS;
+            ajustesDesc.push(`CPS = ${fmtNum(optCPS, 1)} s`);
+          }
+
+          // Passo C: Se ainda passar do alvo, reduz a agitação orbital o mínimo necessário
+          if (mTest.tempoCicloSeg > alvoSeg + 0.05) {
+            const excessoSeg = mTest.tempoCicloSeg - alvoSeg;
+            optAgit = Math.max(0, Math.floor(optAgit - excessoSeg));
+            ajustesDesc.push(`Agitação = ${optAgit} s`);
+            mTest = calcularMetricasProtocolo({
+              delayEntreCiclosSeg: 0,
+              tempoIntegracaoOD: optOD,
+              tempoIntegracaoCPS: optCPS,
+              tempoAgitacaoSeg: optAgit,
+            });
+          }
+
+          const delayNecessario = Math.max(0, Math.round(alvoSeg - mTest.tempoCicloSeg));
+          const cicloRealSeg = mTest.tempoCicloSeg + delayNecessario;
+          const repeats = Math.max(
+            2,
+            Math.min(200, Math.round((state.metaTempoMin * 60) / cicloRealSeg) + 1)
+          );
+          const duracaoTotalMin = ((repeats - 1) * cicloRealSeg) / 60;
+
+          return {
+            status: 'optimizable',
+            alvoSeg,
+            delayNecessario,
+            repeats,
+            cicloRealSeg,
+            duracaoTotalMin,
+            cicloAtualSemDelay,
+            cicloMinAbsoluto,
+            maxPocosPossiveis,
+            otimizacao: {
+              tempoIntegracaoOD: optOD,
+              tempoIntegracaoCPS: optCPS,
+              tempoAgitacaoSeg: optAgit,
+              delayEntreCiclosSeg: delayNecessario,
+              numeroLeituras: repeats,
+            },
+            resumoAjuste: `Delay = ${delayNecessario} s • ${repeats} leituras`,
+            explicacao: `Possível ajustando ${ajustesDesc.join(', ')} (com Delay = ${delayNecessario} s). Com ${repeats} leituras, o ensaio totalizará ${fmtNum(duracaoTotalMin, 1)} min (${formatarMinutosParaHM(duracaoTotalMin)}).`,
+          };
+        }
+
+        // Caso 3: Fisicamente inviável para essa quantidade de poços
+        const detalheOptico = `${fmtNum(mMinAbsoluto.varreduraODSeg + mMinAbsoluto.varreduraCPSSeg, 1)} s de varredura óptica${mMinAbsoluto.trocaFiltroSeg > 0 ? ' + 12,8 s troca de filtro' : ''} + 25,7 s retorno mecânico`;
+        const dicaExtra =
+          maxPocosPossiveis > 0
+            ? `Para ler a cada ${formatarCadenciaLabel(alvoSeg)}, utilize no máximo ${maxPocosPossiveis} ${maxPocosPossiveis === 1 ? 'poço' : 'poços'}${state.odAtivo && state.cpsAtivo ? ' ou desative OD600 (lendo apenas CPS)' : ''}.`
+            : `Mesmo para 1 único poço, o retorno mecânico e troca de filtro exigem pelo menos ${fmtNum(cicloMinAbsoluto, 1)} s.`;
+
+        return {
+          status: 'infeasible',
+          alvoSeg,
+          delayNecessario: null,
+          repeats: null,
+          cicloRealSeg: cicloMinAbsoluto,
+          duracaoTotalMin: null,
+          cicloAtualSemDelay,
+          cicloMinAbsoluto,
+          maxPocosPossiveis,
+          otimizacao: null,
+          resumoAjuste: `Mínimo físico: ${fmtNum(cicloMinAbsoluto, 1)} s`,
+          explicacao: `Com ${state.numeroPocos} poços, o ciclo mínimo físico do Victor X3 é ${fmtNum(cicloMinAbsoluto, 1)} s (${fmtNum(cicloMinAbsoluto / 60, 2)} min) mesmo com integração mínima (0,5 s) e sem agitação (${detalheOptico}). ${dicaExtra}`,
+        };
+      }
+
+      function aplicarCadenciaAvaliada(avaliacao) {
+        if (!avaliacao || !avaliacao.otimizacao) return;
+        state.cadenciaAlvoSeg = avaliacao.alvoSeg;
+        state.tempoIntegracaoOD = avaliacao.otimizacao.tempoIntegracaoOD;
+        state.tempoIntegracaoCPS = avaliacao.otimizacao.tempoIntegracaoCPS;
+        state.tempoAgitacaoSeg = avaliacao.otimizacao.tempoAgitacaoSeg;
+        state.delayEntreCiclosSeg = avaliacao.otimizacao.delayEntreCiclosSeg;
+        state.numeroLeituras = avaliacao.otimizacao.numeroLeituras;
+
+        updateAll();
+        showToast(
+          `Protocolo configurado para ciclo de ${formatarCadenciaLabel(avaliacao.alvoSeg)} (${state.numeroLeituras} leituras, Delay = ${state.delayEntreCiclosSeg} s)!`
+        );
+      }
+
+      function renderCyclePlanner() {
+        const alvoSeg = state.cadenciaAlvoSeg;
+        const avaliacao = avaliarCadenciaAlvo(alvoSeg);
+
+        // Atualiza badge e controles de cadência
+        document.getElementById('badgeCadenciaAlvoAtual').textContent =
+          `Alvo: ${formatarCadenciaLabel(alvoSeg)}${alvoSeg >= 60 && alvoSeg % 60 === 0 ? ` (${alvoSeg} s)` : ''}`;
+        document.getElementById('inputCadenciaAlvoNum').value = alvoSeg;
+        document.getElementById('inputCadenciaAlvoRange').value = alvoSeg;
+        document.getElementById('labelCadenciaEquivalenteMin').textContent = `= ${fmtNum(alvoSeg / 60, 2)} min`;
+
+        document.querySelectorAll('.preset-cycle-btn').forEach((btn) => {
+          const btnSec = parseInt(btn.dataset.cycleSec, 10);
+          if (btnSec === alvoSeg) {
+            btn.className =
+              'preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-sky-700 bg-sky-700 text-white shadow-xs transition cursor-pointer';
+          } else {
+            btn.className =
+              'preset-cycle-btn px-2 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-700 transition cursor-pointer';
+          }
+        });
+
+        // Atualiza caixa de diagnóstico de viabilidade
+        const box = document.getElementById('cycleFeasibilityBox');
+        const badge = document.getElementById('cycleFeasibilityBadge');
+        const specs = document.getElementById('cycleFeasibilitySpecs');
+        const text = document.getElementById('cycleFeasibilityText');
+        const btnAplicar = document.getElementById('btnAplicarCadenciaAlvo');
+        const btnAplicarLabel = document.getElementById('btnAplicarCadenciaAlvoLabel');
+
+        specs.textContent = avaliacao.resumoAjuste;
+        text.textContent = avaliacao.explicacao;
+
+        if (avaliacao.status === 'viable') {
+          box.className = 'rounded-xl border p-4 bg-emerald-50/80 border-emerald-300 transition-colors';
+          badge.className =
+            'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white';
+          badge.textContent = 'VIÁVEL DIRETO (VIA DELAY)';
+          btnAplicar.classList.remove('hidden');
+          btnAplicarLabel.textContent = 'Aplicar este Ciclo ao Protocolo';
+        } else if (avaliacao.status === 'optimizable') {
+          box.className = 'rounded-xl border p-4 bg-amber-50/80 border-amber-300 transition-colors';
+          badge.className =
+            'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-600 text-white';
+          badge.textContent = 'VIÁVEL COM OTIMIZAÇÃO';
+          btnAplicar.classList.remove('hidden');
+          btnAplicarLabel.textContent = 'Otimizar e Aplicar';
+        } else {
+          box.className = 'rounded-xl border p-4 bg-red-50/80 border-red-300 transition-colors';
+          badge.className =
+            'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-red-600 text-white';
+          badge.textContent = 'FISICAMENTE INVIÁVEL PARA ESTA PLACA';
+          btnAplicar.classList.add('hidden');
+        }
+
+        // Atualiza os 3 indicadores de referência física
+        document.getElementById('diagMinAtual').textContent =
+          `${fmtNum(avaliacao.cicloAtualSemDelay, 1)} s (${fmtNum(avaliacao.cicloAtualSemDelay / 60, 2)} min)`;
+        document.getElementById('diagMinOtimizado').textContent =
+          `${fmtNum(avaliacao.cicloMinAbsoluto, 1)} s (${fmtNum(avaliacao.cicloMinAbsoluto / 60, 2)} min)`;
+        document.getElementById('diagMaxPocos').textContent =
+          avaliacao.maxPocosPossiveis > 0
+            ? `${avaliacao.maxPocosPossiveis} ${avaliacao.maxPocosPossiveis === 1 ? 'poço' : 'poços'}`
+            : '0 poços (abaixo do mínimo)';
+
+        // Renderiza Tabela Comparativa Interativa de Cadências (30 s até 10 min)
+        document.getElementById('cycleTableContextLabel').textContent =
+          `Para ${state.numeroPocos} poços • Meta: ${state.metaTempoMin} min`;
+
+        const cadenciasComparativas = [30, 60, 120, 180, 240, 300, 360, 600];
+        const tbody = document.getElementById('cycleComparisonTableBody');
+
+        tbody.innerHTML = cadenciasComparativas
+          .map((sec) => {
+            const av = avaliarCadenciaAlvo(sec);
+            const isSelectedRow = sec === alvoSeg;
+            const rowBg = isSelectedRow ? 'bg-sky-50/90 font-semibold' : 'hover:bg-slate-50';
+
+            let statusPill = '';
+            let delayCell = '';
+            let repeatsCell = '';
+            let duracaoCell = '';
+            let actionBtn = '';
+
+            if (av.status === 'viable') {
+              statusPill =
+                '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Viável</span>';
+              delayCell = `<span class="font-mono font-bold text-slate-900">${av.delayNecessario} s</span>`;
+              repeatsCell = `<span class="font-mono font-bold text-navy-800">${av.repeats}</span>`;
+              duracaoCell = `<span class="font-mono text-slate-700">${fmtNum(av.duracaoTotalMin, 1)} min <span class="text-[10px] text-slate-400">(${formatarMinutosParaHM(av.duracaoTotalMin)})</span></span>`;
+              actionBtn = `<button type="button" data-apply-cycle="${sec}" class="btn-apply-row-cycle px-2.5 py-1 rounded-lg text-[11px] font-bold bg-navy-900 hover:bg-navy-800 text-white transition cursor-pointer">Usar</button>`;
+            } else if (av.status === 'optimizable') {
+              statusPill =
+                '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Requer Otimização</span>';
+              delayCell = `<span class="font-mono font-bold text-amber-800">${av.delayNecessario} s*</span>`;
+              repeatsCell = `<span class="font-mono font-bold text-navy-800">${av.repeats}</span>`;
+              duracaoCell = `<span class="font-mono text-slate-700">${fmtNum(av.duracaoTotalMin, 1)} min <span class="text-[10px] text-slate-400">(${formatarMinutosParaHM(av.duracaoTotalMin)})</span></span>`;
+              actionBtn = `<button type="button" data-apply-cycle="${sec}" class="btn-apply-row-cycle px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer">Usar</button>`;
+            } else {
+              statusPill = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">Inviável p/ ${state.numeroPocos} poços</span>`;
+              delayCell = '<span class="font-mono text-slate-400">—</span>';
+              repeatsCell = '<span class="font-mono text-slate-400">—</span>';
+              duracaoCell = `<span class="text-[11px] text-slate-400">Máx. ${av.maxPocosPossiveis} poços</span>`;
+              actionBtn = `<button type="button" disabled class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed" title="Fisicamente inviável para ${state.numeroPocos} poços">Inviável</button>`;
+            }
+
+            return `
+              <tr class="${rowBg} transition-colors">
+                <td class="py-2 px-3 font-mono font-bold text-slate-900">
+                  <button type="button" data-inspect-cycle="${sec}" class="btn-inspect-row-cycle hover:text-sky-700 underline decoration-dotted cursor-pointer">
+                    ${formatarCadenciaLabel(sec)}
+                  </button>
+                </td>
+                <td class="py-2 px-3">${statusPill}</td>
+                <td class="py-2 px-3">${delayCell}</td>
+                <td class="py-2 px-3">${repeatsCell}</td>
+                <td class="py-2 px-3">${duracaoCell}</td>
+                <td class="py-2 px-3 text-right">${actionBtn}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        tbody.querySelectorAll('.btn-apply-row-cycle').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sec = parseInt(btn.dataset.applyCycle, 10);
+            const av = avaliarCadenciaAlvo(sec);
+            aplicarCadenciaAvaliada(av);
+          });
+        });
+
+        tbody.querySelectorAll('.btn-inspect-row-cycle').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.cadenciaAlvoSeg = parseInt(btn.dataset.inspectCycle, 10);
+            renderCyclePlanner();
+          });
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. MAPA INTERATIVO DA PLACA DE 96 POÇOS (A01 A H12)
+      // -----------------------------------------------------------------------
+      let isDraggingWells = false;
+      let dragTargetState = true;
+
+      function buildPlateGrid() {
+        const wrapper = document.getElementById('plateGridWrapper');
+        if (!wrapper) return;
+
+        let html = '<div class="grid grid-cols-13 gap-1 items-center" style="grid-template-columns: 28px repeat(12, minmax(0, 1fr));">';
+
+        // Canto superior esquerdo (selecionar/limpar placa)
+        html += `<button type="button" id="btnSelectAllWells" title="Marcar todos os 96 poços" class="text-[10px] font-mono font-bold text-slate-500 hover:text-navy-800 py-1 rounded cursor-pointer">96</button>`;
+
+        // Cabeçalhos de coluna 01..12
+        COLS.forEach((colNum, cIdx) => {
+          html += `<button type="button" data-col-idx="${cIdx}" class="plate-col-hdr text-[10px] font-mono font-bold text-slate-600 hover:text-navy-800 hover:bg-blue-100/70 py-1 rounded transition cursor-pointer" title="Alternar coluna ${String(colNum).padStart(2, '0')}">${String(colNum).padStart(2, '0')}</button>`;
+        });
+
+        // Linhas A..H
+        ROWS.forEach((rowLetter, rIdx) => {
+          html += `<button type="button" data-row-idx="${rIdx}" class="plate-row-hdr text-[11px] font-mono font-bold text-slate-600 hover:text-navy-800 hover:bg-blue-100/70 py-1 rounded transition cursor-pointer" title="Alternar linha ${rowLetter}">${rowLetter}</button>`;
+
+          COLS.forEach((colNum, cIdx) => {
+            const idx = rIdx * 12 + cIdx;
+            const label = `${rowLetter}${String(colNum).padStart(2, '0')}`;
+            html += `<button type="button" id="well-btn-${idx}" data-well-idx="${idx}" title="${label}${idx < 3 ? ' (Branco)' : ''}" class="well-cell aspect-square w-full rounded-full border border-slate-300 bg-white text-[8px] font-mono flex items-center justify-center cursor-pointer">${label}</button>`;
+          });
+        });
+
+        html += '</div>';
+        wrapper.innerHTML = html;
+
+        // Eventos individuais e arraste nos poços
+        wrapper.querySelectorAll('.well-cell').forEach((btn) => {
+          const idx = parseInt(btn.dataset.wellIdx, 10);
+
+          btn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            isDraggingWells = true;
+            dragTargetState = !state.selectedWells.has(idx);
+            toggleSingleWell(idx, dragTargetState);
+          });
+
+          btn.addEventListener('mouseenter', () => {
+            if (isDraggingWells) {
+              toggleSingleWell(idx, dragTargetState);
+            }
+          });
+        });
+
+        window.addEventListener('mouseup', () => {
+          isDraggingWells = false;
+        });
+
+        // Clique no cabeçalho de linha (A..H)
+        wrapper.querySelectorAll('.plate-row-hdr').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const rIdx = parseInt(btn.dataset.rowIdx, 10);
+            const indices = COLS.map((_, cIdx) => rIdx * 12 + cIdx);
+            const allSelected = indices.every((i) => state.selectedWells.has(i));
+
+            if (allSelected) {
+              if (state.selectedWells.size - indices.length < 1) {
+                showToast('É necessário manter pelo menos 1 poço selecionado.');
+                return;
+              }
+              indices.forEach((i) => state.selectedWells.delete(i));
+            } else {
+              indices.forEach((i) => state.selectedWells.add(i));
+            }
+            state.numeroPocos = state.selectedWells.size;
+            updateAll();
+          });
+        });
+
+        // Clique no cabeçalho de coluna (01..12)
+        wrapper.querySelectorAll('.plate-col-hdr').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cIdx = parseInt(btn.dataset.colIdx, 10);
+            const indices = ROWS.map((_, rIdx) => rIdx * 12 + cIdx);
+            const allSelected = indices.every((i) => state.selectedWells.has(i));
+
+            if (allSelected) {
+              if (state.selectedWells.size - indices.length < 1) {
+                showToast('É necessário manter pelo menos 1 poço selecionado.');
+                return;
+              }
+              indices.forEach((i) => state.selectedWells.delete(i));
+            } else {
+              indices.forEach((i) => state.selectedWells.add(i));
+            }
+            state.numeroPocos = state.selectedWells.size;
+            updateAll();
+          });
+        });
+
+        // Botão "96" no canto para selecionar placa inteira
+        const btnAll = document.getElementById('btnSelectAllWells');
+        if (btnAll) {
+          btnAll.addEventListener('click', () => {
+            setSequentialWells(96);
+            updateAll();
+            showToast('Todos os 96 poços selecionados.');
+          });
+        }
+      }
+
+      function toggleSingleWell(idx, shouldSelect) {
+        if (shouldSelect) {
+          state.selectedWells.add(idx);
+        } else {
+          if (state.selectedWells.size <= 1) {
+            showToast('É necessário manter pelo menos 1 poço selecionado.');
+            return;
+          }
+          state.selectedWells.delete(idx);
+        }
+        state.numeroPocos = state.selectedWells.size;
+        updateAll();
+      }
+
+      function renderPlateVisualState(metricas) {
+        for (let i = 0; i < 96; i++) {
+          const btn = document.getElementById(`well-btn-${i}`);
+          if (!btn) continue;
+          const isSelected = state.selectedWells.has(i);
+          const isBlankWell = i < 3; // A01, A02, A03
+
+          if (isSelected && isBlankWell) {
+            btn.className =
+              'well-cell aspect-square w-full rounded-full border-2 border-amber-600 bg-amber-400 text-amber-950 text-[9px] font-mono font-extrabold flex items-center justify-center cursor-pointer shadow-xs';
+          } else if (isSelected) {
+            btn.className =
+              'well-cell aspect-square w-full rounded-full border border-navy-950 bg-navy-800 text-white text-[8px] font-mono font-semibold flex items-center justify-center cursor-pointer shadow-xs';
+          } else {
+            btn.className =
+              'well-cell aspect-square w-full rounded-full border border-slate-300 bg-white hover:bg-slate-100 text-slate-400 text-[8px] font-mono flex items-center justify-center cursor-pointer';
+          }
+        }
+
+        let blanksCount = 0;
+        [0, 1, 2].forEach((bIdx) => {
+          if (state.selectedWells.has(bIdx)) blanksCount++;
+        });
+        const samplesCount = state.numeroPocos - blanksCount;
+        const saltosSeg = fmtNum(metricas.saltosDeLinha * 2.44, 1);
+
+        document.getElementById('plateSelectionSummary').innerHTML =
+          `<strong>${state.numeroPocos} ${state.numeroPocos === 1 ? 'poço' : 'poços'}</strong> selecionados (${blanksCount} branco${blanksCount === 1 ? '' : 's'} + ${samplesCount} amostra${samplesCount === 1 ? '' : 's'}) • ${metricas.saltosDeLinha} salto${metricas.saltosDeLinha === 1 ? '' : 's'} de linha (+${saltosSeg} s)`;
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. ANATOMIA VISUAL DO CICLO (BARRA SEGMENTADA)
+      // -----------------------------------------------------------------------
+      function renderCycleAnatomy(metricas) {
+        const total = metricas.tempoCicloSeg;
+        document.getElementById('badgeTotalCicloAnatomia').textContent =
+          `Total: ${fmtNum(total, 1)} s (${fmtNum(metricas.tempoCicloMin, 2)} min)`;
+
+        const segments = [
+          {
+            label: 'Agitação Orbital',
+            sec: metricas.tempoAgitacaoSeg,
+            color: 'bg-indigo-600',
+            dot: 'bg-indigo-600',
+          },
+          {
+            label: 'Leitura OD600',
+            sec: metricas.varreduraODSeg,
+            color: 'bg-blue-600',
+            dot: 'bg-blue-600',
+          },
+          {
+            label: 'Troca de Filtro',
+            sec: metricas.trocaFiltroSeg,
+            color: 'bg-amber-500',
+            dot: 'bg-amber-500',
+          },
+          {
+            label: 'Leitura CPS',
+            sec: metricas.varreduraCPSSeg,
+            color: 'bg-emerald-600',
+            dot: 'bg-emerald-600',
+          },
+          {
+            label: 'Retorno Mecânico',
+            sec: metricas.retornoPlacaOverheadSeg,
+            color: 'bg-slate-600',
+            dot: 'bg-slate-600',
+          },
+          {
+            label: 'Delay (Espera)',
+            sec: metricas.delayEntreCiclosSeg,
+            color: 'bg-rose-500',
+            dot: 'bg-rose-500',
+          },
+        ];
+
+        const barEl = document.getElementById('cycleAnatomyBar');
+        const legendEl = document.getElementById('cycleAnatomyLegend');
+
+        barEl.innerHTML = segments
+          .map((seg) => {
+            const pct = total > 0 ? (seg.sec / total) * 100 : 0;
+            if (pct <= 0) return '';
+            return `
+              <div
+                style="width: ${pct.toFixed(2)}%"
+                class="${seg.color} h-full flex items-center justify-center text-[10px] font-mono font-bold text-white border-r border-white/25 last:border-r-0 overflow-hidden px-1 transition-all duration-200"
+                title="${seg.label}: ${fmtNum(seg.sec, 1)} s (${fmtNum(pct, 1)}%)"
+              >
+                ${pct >= 9 ? `${fmtNum(seg.sec, 0)}s` : ''}
+              </div>
+            `;
+          })
+          .join('');
+
+        legendEl.innerHTML = segments
+          .map((seg) => {
+            const pct = total > 0 ? (seg.sec / total) * 100 : 0;
+            return `
+              <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full ${seg.dot} shrink-0"></span>
+                  <span class="text-slate-700 font-medium truncate">${seg.label}</span>
+                </div>
+                <span class="font-mono font-bold text-slate-900 ml-2 shrink-0">
+                  ${fmtNum(seg.sec, 1)}s <span class="text-[10px] font-normal text-slate-400">(${fmtNum(pct, 0)}%)</span>
+                </span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. VALIDAÇÃO INTELIGENTE & AUTO-AJUSTE
+      // -----------------------------------------------------------------------
+      function renderValidationAndKPIs(metricas) {
+        const diffMin = metricas.duracaoLeiturasMin - state.metaTempoMin;
+        const absDiff = Math.abs(diffMin);
+
+        const card = document.getElementById('validationCard');
+        const iconWrap = document.getElementById('validationIconWrap');
+        const badge = document.getElementById('validationBadge');
+        const diffPill = document.getElementById('validationDiffPill');
+        const title = document.getElementById('validationTitle');
+        const message = document.getElementById('validationMessage');
+
+        if (absDiff <= state.toleranciaMin) {
+          // VÁLIDO (Verde)
+          card.className = 'rounded-2xl border-2 p-5 shadow-sm transition-colors duration-200 bg-emerald-50 border-emerald-400';
+          iconWrap.className = 'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-emerald-600 text-white';
+          iconWrap.innerHTML = `
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          `;
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-600 text-white';
+          badge.textContent = 'PROTOCOLO VÁLIDO — DENTRO DA META';
+
+          const sign = diffMin >= 0 ? '+' : '';
+          diffPill.className = 'font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800';
+          diffPill.textContent = `${sign}${fmtNum(diffMin, 1)} min vs. meta`;
+
+          title.textContent = `Protocolo aprovado para a janela de ${state.metaTempoMin} min (±${state.toleranciaMin} min)`;
+          message.textContent = `Com ${state.numeroPocos} poços e ${state.numeroLeituras} leituras (ciclo de ${fmtNum(metricas.tempoCicloMin, 2)} min), o ensaio levará ${fmtNum(metricas.duracaoLeiturasMin, 1)} min (${formatarMinutosParaHM(metricas.duracaoLeiturasMin)}), encaixando-se perfeitamente no tempo planejado.`;
+        } else if (diffMin > state.toleranciaMin) {
+          // INVÁLIDO — TEMPO EXCEDIDO (Vermelho)
+          card.className = 'rounded-2xl border-2 p-5 shadow-sm transition-colors duration-200 bg-red-50 border-red-300';
+          iconWrap.className = 'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-red-600 text-white';
+          iconWrap.innerHTML = `
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          `;
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-red-600 text-white';
+          badge.textContent = 'INVÁLIDO — TEMPO EXCEDIDO';
+
+          diffPill.className = 'font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-800';
+          diffPill.textContent = `+${fmtNum(diffMin, 1)} min acima da meta`;
+
+          title.textContent = `O ensaio ultrapassará sua meta de ${state.metaTempoMin} min`;
+          message.textContent = `Com ${state.numeroPocos} poços e ${state.numeroLeituras} leituras, o ensaio levará ${fmtNum(metricas.duracaoLeiturasMin, 1)} min — excedendo sua meta de ${state.metaTempoMin} min em +${fmtNum(diffMin, 1)} min. Para caber nessa janela, programe ${metricas.leiturasIdeais} leituras.`;
+        } else {
+          // ATENÇÃO — CORRIDA CURTA DEMAIS (Âmbar)
+          const sobraMin = Math.abs(diffMin);
+          const leiturasFaltantes = Math.max(0, metricas.leiturasIdeais - state.numeroLeituras);
+
+          card.className = 'rounded-2xl border-2 p-5 shadow-sm transition-colors duration-200 bg-amber-50 border-amber-300';
+          iconWrap.className = 'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-amber-500 text-white';
+          iconWrap.innerHTML = `
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+          `;
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-600 text-white';
+          badge.textContent = 'ATENÇÃO — CORRIDA CURTA DEMAIS';
+
+          diffPill.className = 'font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-900';
+          diffPill.textContent = `-${fmtNum(sobraMin, 1)} min abaixo da meta`;
+
+          title.textContent = `O ensaio terminará ${fmtNum(sobraMin, 1)} min antes da sua meta`;
+          message.textContent = `Com ${state.numeroPocos} poços e ${state.numeroLeituras} leituras, o ensaio durará apenas ${fmtNum(metricas.duracaoLeiturasMin, 1)} min, deixando ${fmtNum(sobraMin, 1)} min ociosos. Você pode incluir +${leiturasFaltantes} leituras (total de ${metricas.leiturasIdeais}) para preencher os ${state.metaTempoMin} min.`;
+        }
+
+        // Atualiza os 4 KPIs
+        document.getElementById('kpiTempoCicloMin').textContent = `${fmtNum(metricas.tempoCicloMin, 2)} min`;
+        document.getElementById('kpiTempoCicloSeg').textContent = `${fmtNum(metricas.tempoCicloSeg, 1)} s`;
+
+        document.getElementById('kpiDuracaoLeituras').textContent = `${fmtNum(metricas.duracaoLeiturasMin, 1)} min`;
+        document.getElementById('kpiDuracaoLeiturasHM').textContent = formatarMinutosParaHM(metricas.duracaoLeiturasMin);
+
+        document.getElementById('kpiOcupacaoTotal').textContent = `${fmtNum(metricas.duracaoTotalEquipamentoMin, 1)} min`;
+        document.getElementById('kpiAquecimento').textContent = `incl. +${Math.round(metricas.aquecimentoInicialSeg)}s inicial`;
+
+        document.getElementById('kpiLeiturasIdeais').textContent = `${metricas.leiturasIdeais} leituras`;
+        document.getElementById('kpiLeiturasIdeaisTempo').textContent = `≈ ${fmtNum(metricas.duracaoIdealMin, 1)} min`;
+
+        // Atualiza Cartão "O que digitar no software do Victor X3"
+        document.getElementById('cardRepeats').textContent = state.numeroLeituras;
+        document.getElementById('cardShaking').textContent = `${state.tempoAgitacaoSeg} s`;
+        document.getElementById('cardDelay').textContent = `${state.delayEntreCiclosSeg} s`;
+        document.getElementById('cardODTime').textContent = state.odAtivo
+          ? `${fmtNum(state.tempoIntegracaoOD, 1)} s`
+          : 'Desativado';
+        document.getElementById('cardCPSTime').textContent = state.cpsAtivo
+          ? `${fmtNum(state.tempoIntegracaoCPS, 1)} s`
+          : 'Desativado';
+
+        const inicioSec = parseHoraInicioToSeconds(state.horaInicio);
+        const fimTotalSec = inicioSec + metricas.duracaoTotalEquipamentoMin * 60;
+        const horaFimStr = formatSecondsAsClock(fimTotalSec, false);
+
+        document.getElementById('cardHoraTermino').textContent = horaFimStr;
+        document.getElementById('cardIntervaloHorario').textContent =
+          `${state.horaInicio} → ${horaFimStr} (${getSelectedWellsDescription()})`;
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. GRÁFICO INTERATIVO (CHART.JS)
+      // -----------------------------------------------------------------------
+      let protocolChartInstance = null;
+
+      function updateChart(metricas) {
+        const ctx = document.getElementById('protocolChart');
+        if (!ctx) return;
+
+        const maxReadsOnAxis = Math.max(80, state.numeroLeituras + 15, metricas.leiturasIdeais + 15);
+        const step = maxReadsOnAxis > 120 ? 5 : 2;
+
+        const curvePoints = [];
+        const metaLinePoints = [];
+
+        for (let r = 2; r <= maxReadsOnAxis; r += step) {
+          const durMin = (r - 1) * metricas.tempoCicloMin;
+          curvePoints.push({ x: r, y: Number(durMin.toFixed(2)) });
+          metaLinePoints.push({ x: r, y: state.metaTempoMin });
+        }
+        if (curvePoints[curvePoints.length - 1].x !== maxReadsOnAxis) {
+          curvePoints.push({
+            x: maxReadsOnAxis,
+            y: Number(((maxReadsOnAxis - 1) * metricas.tempoCicloMin).toFixed(2)),
+          });
+          metaLinePoints.push({ x: maxReadsOnAxis, y: state.metaTempoMin });
+        }
+
+        const diffMin = metricas.duracaoLeiturasMin - state.metaTempoMin;
+        let currentPointColor = '#DC2626';
+        if (Math.abs(diffMin) <= state.toleranciaMin) {
+          currentPointColor = '#059669';
+        } else if (diffMin < -state.toleranciaMin) {
+          currentPointColor = '#D97706';
+        }
+
+        const currentPoint = [
+          {
+            x: state.numeroLeituras,
+            y: Number(metricas.duracaoLeiturasMin.toFixed(2)),
+          },
+        ];
+
+        document.getElementById('chartLegendStatus').textContent =
+          `Meta: ${state.metaTempoMin} min | Atual: ${state.numeroLeituras} leituras (${fmtNum(metricas.duracaoLeiturasMin, 1)} min)`;
+
+        if (!protocolChartInstance) {
+          protocolChartInstance = new Chart(ctx, {
+            type: 'scatter',
+            data: {
+              datasets: [
+                {
+                  label: 'Protocolo Atual',
+                  data: currentPoint,
+                  backgroundColor: currentPointColor,
+                  borderColor: '#FFFFFF',
+                  borderWidth: 2.5,
+                  pointRadius: 8,
+                  pointHoverRadius: 10,
+                  showLine: false,
+                  order: 1,
+                },
+                {
+                  label: 'Meta de Tempo (min)',
+                  data: metaLinePoints,
+                  borderColor: '#0F172A',
+                  borderWidth: 2,
+                  borderDash: [6, 6],
+                  pointRadius: 0,
+                  pointHoverRadius: 0,
+                  showLine: true,
+                  fill: false,
+                  order: 2,
+                },
+                {
+                  label: `Duração (${state.numeroPocos} poços)`,
+                  data: curvePoints,
+                  borderColor: '#1E3A8A',
+                  backgroundColor: 'rgba(30, 58, 138, 0.08)',
+                  borderWidth: 2.5,
+                  pointRadius: 0,
+                  pointHoverRadius: 4,
+                  showLine: true,
+                  fill: true,
+                  order: 3,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: {
+                mode: 'nearest',
+                intersect: false,
+              },
+              plugins: {
+                legend: {
+                  position: 'top',
+                  labels: {
+                    usePointStyle: true,
+                    boxWidth: 8,
+                    font: { family: 'Inter', size: 11, weight: '600' },
+                    color: '#334155',
+                  },
+                },
+                tooltip: {
+                  backgroundColor: '#0F172A',
+                  titleFont: { family: 'Inter', size: 12, weight: '700' },
+                  bodyFont: { family: 'JetBrains Mono', size: 11 },
+                  padding: 10,
+                  cornerRadius: 8,
+                  callbacks: {
+                    label: function (context) {
+                      const xVal = context.parsed.x;
+                      const yVal = context.parsed.y;
+                      return `${context.dataset.label}: ${xVal} leituras → ${fmtNum(yVal, 1)} min`;
+                    },
+                  },
+                },
+              },
+              scales: {
+                x: {
+                  type: 'linear',
+                  min: 2,
+                  max: maxReadsOnAxis,
+                  title: {
+                    display: true,
+                    text: 'Number of repeats (Número de Leituras)',
+                    font: { family: 'Inter', size: 11, weight: '700' },
+                    color: '#475569',
+                  },
+                  grid: { color: '#F1F5F9' },
+                  ticks: {
+                    font: { family: 'JetBrains Mono', size: 10 },
+                    color: '#64748B',
+                  },
+                },
+                y: {
+                  min: 0,
+                  title: {
+                    display: true,
+                    text: 'Duração das Leituras (minutos)',
+                    font: { family: 'Inter', size: 11, weight: '700' },
+                    color: '#475569',
+                  },
+                  grid: { color: '#F1F5F9' },
+                  ticks: {
+                    font: { family: 'JetBrains Mono', size: 10 },
+                    color: '#64748B',
+                  },
+                },
+              },
+            },
+          });
+        } else {
+          protocolChartInstance.data.datasets[0].data = currentPoint;
+          protocolChartInstance.data.datasets[0].backgroundColor = currentPointColor;
+          protocolChartInstance.data.datasets[1].data = metaLinePoints;
+          protocolChartInstance.data.datasets[2].data = curvePoints;
+          protocolChartInstance.data.datasets[2].label = `Duração (${state.numeroPocos} poços)`;
+          protocolChartInstance.options.scales.x.max = maxReadsOnAxis;
+          protocolChartInstance.update('none');
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. TABELA DE CRONOGRAMA DOS CICLOS
+      // -----------------------------------------------------------------------
+      function renderScheduleTable(metricas) {
+        const tbody = document.getElementById('scheduleTableBody');
+        const inicioSec = parseHoraInicioToSeconds(state.horaInicio);
+        const useComma = state.usarVirgulaDecimal;
+
+        const defasagemCPS1PocoSeg = metricas.varreduraODSeg + metricas.trocaFiltroSeg;
+
+        const rowsHtml = [];
+        for (let ciclo = 1; ciclo <= state.numeroLeituras; ciclo++) {
+          const tempoRelSeg = (ciclo - 1) * metricas.tempoCicloSeg;
+          const tempoRelMin = tempoRelSeg / 60;
+
+          const clockODSec = inicioSec + metricas.aquecimentoInicialSeg + tempoRelSeg;
+          const clockCPSSec = clockODSec + defasagemCPS1PocoSeg;
+
+          rowsHtml.push(`
+            <tr class="hover:bg-blue-50/50 transition-colors">
+              <td class="py-2 px-3 font-bold text-slate-900">Ciclo ${ciclo}</td>
+              <td class="py-2 px-3 font-bold text-navy-800">${fmtNum(tempoRelMin, 2, useComma)}</td>
+              <td class="py-2 px-3 text-slate-600">${fmtNum(tempoRelSeg, 1, useComma)} s</td>
+              <td class="py-2 px-3 text-slate-700">${formatSecondsAsClock(clockODSec, true)}</td>
+              <td class="py-2 px-3 text-emerald-700 font-semibold">${formatSecondsAsClock(clockCPSSec, true)}</td>
+            </tr>
+          `);
+        }
+
+        tbody.innerHTML = rowsHtml.join('');
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. SINCRONIZAÇÃO DE CONTROLES & ATUALIZAÇÃO GERAL
+      // -----------------------------------------------------------------------
+      function syncControlsFromState() {
+        document.getElementById('inputMetaTempo').value = state.metaTempoMin;
+        document.getElementById('badgeMetaFormatada').textContent =
+          `${state.metaTempoMin} min (${formatarMinutosParaHM(state.metaTempoMin)})`;
+
+        document.querySelectorAll('.preset-meta-btn').forEach((btn) => {
+          const val = parseInt(btn.dataset.meta, 10);
+          if (val === state.metaTempoMin) {
+            btn.className =
+              'preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-navy-800 bg-navy-800 text-white transition cursor-pointer';
+          } else {
+            btn.className =
+              'preset-meta-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 transition cursor-pointer';
+          }
+        });
+
+        document.getElementById('inputHoraInicio').value = state.horaInicio;
+        document.getElementById('inputTolerancia').value = state.toleranciaMin;
+        document.getElementById('labelTolerancia').textContent = `± ${state.toleranciaMin} min`;
+
+        document.getElementById('inputNumeroPocosNum').value = state.numeroPocos;
+        document.getElementById('inputNumeroPocosRange').value = state.numeroPocos;
+
+        document.querySelectorAll('.preset-wells-btn').forEach((btn) => {
+          const val = parseInt(btn.dataset.wells, 10);
+          const subSpan = btn.querySelector('span');
+          if (val === state.numeroPocos) {
+            btn.className =
+              'preset-wells-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-navy-800 bg-navy-800 text-white text-left transition cursor-pointer';
+            if (subSpan) subSpan.className = 'block text-[10px] font-normal text-blue-200';
+          } else {
+            btn.className =
+              'preset-wells-btn px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 text-left transition cursor-pointer';
+            if (subSpan) subSpan.className = 'block text-[10px] font-normal text-slate-500';
+          }
+        });
+
+        document.getElementById('inputLeiturasNum').value = state.numeroLeituras;
+        document.getElementById('inputLeiturasRange').value = state.numeroLeituras;
+
+        document.getElementById('inputAgitacaoNum').value = state.tempoAgitacaoSeg;
+        document.getElementById('inputAgitacaoRange').value = state.tempoAgitacaoSeg;
+
+        document.getElementById('inputDelayNum').value = state.delayEntreCiclosSeg;
+        document.getElementById('inputDelayRange').value = state.delayEntreCiclosSeg;
+
+        document.getElementById('chkOdAtivo').checked = state.odAtivo;
+        document.getElementById('selectIntegracaoOD').disabled = !state.odAtivo;
+        document.getElementById('selectIntegracaoOD').value = state.tempoIntegracaoOD.toFixed(1);
+
+        document.getElementById('chkCpsAtivo').checked = state.cpsAtivo;
+        document.getElementById('selectIntegracaoCPS').disabled = !state.cpsAtivo;
+        document.getElementById('selectIntegracaoCPS').value = state.tempoIntegracaoCPS.toFixed(1);
+      }
+
+      function updateAll() {
+        syncControlsFromState();
+        const metricas = calcularMetricasProtocolo();
+        renderValidationAndKPIs(metricas);
+        renderCyclePlanner();
+        renderCycleAnatomy(metricas);
+        renderPlateVisualState(metricas);
+        updateChart(metricas);
+        renderScheduleTable(metricas);
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. LÓGICA DE TRAVAMENTO DE CICLO REDONDO (3,0 MIN OU 4,0 MIN)
+      // -----------------------------------------------------------------------
+      function travarCicloRedondo(alvoMinutos, forcarOD1s = false) {
+        const boxAviso3 = document.getElementById('boxAvisoCiclo3');
+        boxAviso3.classList.add('hidden');
+
+        if (forcarOD1s) {
+          state.tempoIntegracaoOD = 1.0;
+        }
+
+        const alvoSeg = alvoMinutos * 60;
+        const metricasSemDelay = calcularMetricasProtocolo({ delayEntreCiclosSeg: 0 });
+        const cicloBaseSeg = metricasSemDelay.tempoCicloSeg;
+
+        if (cicloBaseSeg <= alvoSeg) {
+          const delayNecessario = Math.round(alvoSeg - cicloBaseSeg);
+          state.delayEntreCiclosSeg = Math.min(600, Math.max(0, delayNecessario));
+
+          const metricasComDelay = calcularMetricasProtocolo();
+          state.numeroLeituras = metricasComDelay.leiturasIdeais;
+
+          updateAll();
+          showToast(
+            `Ciclo travado em ≈ ${fmtNum(alvoMinutos, 1)} min (Delay = ${state.delayEntreCiclosSeg} s, ${state.numeroLeituras} leituras)!`
+          );
+        } else {
+          if (alvoMinutos === 3.0 && state.tempoIntegracaoOD > 1.0) {
+            const metricasComOD1 = calcularMetricasProtocolo({
+              delayEntreCiclosSeg: 0,
+              tempoIntegracaoOD: 1.0,
+            });
+            const textoAviso = document.getElementById('textoAvisoCiclo3');
+            const btnAplicarOD1 = document.getElementById('btnAplicarOD1sCiclo3');
+
+            if (metricasComOD1.tempoCicloSeg <= 180) {
+              textoAviso.textContent = `Com ${state.numeroPocos} poços e OD600 de ${fmtNum(state.tempoIntegracaoOD, 1)} s, o ciclo mínimo físico é ${fmtNum(cicloBaseSeg / 60, 2)} min (${fmtNum(cicloBaseSeg, 1)} s). Reduzindo a integração de OD600 para 1,0 s, o ciclo cai para ${fmtNum(metricasComOD1.tempoCicloSeg, 1)} s e cabe em exatos 3,0 min!`;
+              btnAplicarOD1.classList.remove('hidden');
+            } else {
+              textoAviso.textContent = `Com ${state.numeroPocos} poços, mesmo reduzindo OD600 para 1,0 s o ciclo mínimo físico é ${fmtNum(metricasComOD1.tempoCicloMin, 2)} min (${fmtNum(metricasComOD1.tempoCicloSeg, 1)} s), acima de 3,0 min. Use ciclos de 4,0 min ou reduza o número de poços/agitação.`;
+              btnAplicarOD1.classList.add('hidden');
+            }
+            boxAviso3.classList.remove('hidden');
+          } else {
+            showToast(
+              `Ciclo mínimo atual é ${fmtNum(cicloBaseSeg / 60, 2)} min (${fmtNum(cicloBaseSeg, 1)} s), maior que ${fmtNum(alvoMinutos, 1)} min.`
+            );
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 11. REGISTRO DE EVENTOS (LISTENERS)
+      // -----------------------------------------------------------------------
+      function attachEventListeners() {
+        // Meta de tempo
+        document.getElementById('inputMetaTempo').addEventListener('input', (e) => {
+          state.metaTempoMin = parseInt(e.target.value, 10) || 120;
+          updateAll();
+        });
+
+        document.querySelectorAll('.preset-meta-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.metaTempoMin = parseInt(btn.dataset.meta, 10);
+            updateAll();
+          });
+        });
+
+        // Hora de início e margem de tolerância
+        document.getElementById('inputHoraInicio').addEventListener('change', (e) => {
+          state.horaInicio = e.target.value || getCurrentHHMM();
+          updateAll();
+        });
+
+        document.getElementById('inputTolerancia').addEventListener('input', (e) => {
+          state.toleranciaMin = parseInt(e.target.value, 10) || 3;
+          updateAll();
+        });
+
+        // Quantidade de poços (input numérico, slider e predefinições)
+        const handleNumeroPocosChange = (rawVal) => {
+          const count = Math.max(1, Math.min(96, parseInt(rawVal, 10) || 1));
+          setSequentialWells(count);
+          document.getElementById('boxAvisoCiclo3').classList.add('hidden');
+          updateAll();
+        };
+
+        document.getElementById('inputNumeroPocosRange').addEventListener('input', (e) =>
+          handleNumeroPocosChange(e.target.value)
+        );
+        document.getElementById('inputNumeroPocosNum').addEventListener('change', (e) =>
+          handleNumeroPocosChange(e.target.value)
+        );
+
+        document.querySelectorAll('.preset-wells-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            handleNumeroPocosChange(btn.dataset.wells);
+          });
+        });
+
+        // Number of repeats (Leituras)
+        const handleLeiturasChange = (rawVal) => {
+          state.numeroLeituras = Math.max(2, Math.min(200, parseInt(rawVal, 10) || 2));
+          updateAll();
+        };
+        document.getElementById('inputLeiturasRange').addEventListener('input', (e) =>
+          handleLeiturasChange(e.target.value)
+        );
+        document.getElementById('inputLeiturasNum').addEventListener('change', (e) =>
+          handleLeiturasChange(e.target.value)
+        );
+
+        // Shaking duration (Agitação)
+        const handleAgitacaoChange = (rawVal) => {
+          state.tempoAgitacaoSeg = Math.max(0, Math.min(300, parseInt(rawVal, 10) || 0));
+          document.getElementById('boxAvisoCiclo3').classList.add('hidden');
+          updateAll();
+        };
+        document.getElementById('inputAgitacaoRange').addEventListener('input', (e) =>
+          handleAgitacaoChange(e.target.value)
+        );
+        document.getElementById('inputAgitacaoNum').addEventListener('change', (e) =>
+          handleAgitacaoChange(e.target.value)
+        );
+
+        // Delay between repeats
+        const handleDelayChange = (rawVal) => {
+          state.delayEntreCiclosSeg = Math.max(0, Math.min(600, parseInt(rawVal, 10) || 0));
+          updateAll();
+        };
+        document.getElementById('inputDelayRange').addEventListener('input', (e) =>
+          handleDelayChange(e.target.value)
+        );
+        document.getElementById('inputDelayNum').addEventListener('change', (e) =>
+          handleDelayChange(e.target.value)
+        );
+
+        // Integração OD600 e CPS + Checkboxes Ativo/Inativo
+        document.getElementById('chkOdAtivo').addEventListener('change', (e) => {
+          if (!e.target.checked && !state.cpsAtivo) {
+            e.target.checked = true;
+            showToast('Pelo menos um modo de leitura (OD600 ou CPS) deve permanecer ativo.');
+            return;
+          }
+          state.odAtivo = e.target.checked;
+          document.getElementById('boxAvisoCiclo3').classList.add('hidden');
+          updateAll();
+        });
+
+        document.getElementById('chkCpsAtivo').addEventListener('change', (e) => {
+          if (!e.target.checked && !state.odAtivo) {
+            e.target.checked = true;
+            showToast('Pelo menos um modo de leitura (OD600 ou CPS) deve permanecer ativo.');
+            return;
+          }
+          state.cpsAtivo = e.target.checked;
+          document.getElementById('boxAvisoCiclo3').classList.add('hidden');
+          updateAll();
+        });
+
+        document.getElementById('selectIntegracaoOD').addEventListener('change', (e) => {
+          state.tempoIntegracaoOD = parseFloat(e.target.value) || 2.0;
+          document.getElementById('boxAvisoCiclo3').classList.add('hidden');
+          updateAll();
+        });
+
+        document.getElementById('selectIntegracaoCPS').addEventListener('change', (e) => {
+          state.tempoIntegracaoCPS = parseFloat(e.target.value) || 1.0;
+          document.getElementById('boxAvisoCiclo3').classList.add('hidden');
+          updateAll();
+        });
+
+        // Planejador de Tempo por Ciclo (Botões rápidos, slider, input e botão Aplicar)
+        document.querySelectorAll('.preset-cycle-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.cadenciaAlvoSeg = parseInt(btn.dataset.cycleSec, 10);
+            renderCyclePlanner();
+          });
+        });
+
+        const handleCadenciaAlvoChange = (rawVal) => {
+          state.cadenciaAlvoSeg = Math.max(15, Math.min(900, parseInt(rawVal, 10) || 180));
+          renderCyclePlanner();
+        };
+        document.getElementById('inputCadenciaAlvoRange').addEventListener('input', (e) =>
+          handleCadenciaAlvoChange(e.target.value)
+        );
+        document.getElementById('inputCadenciaAlvoNum').addEventListener('change', (e) =>
+          handleCadenciaAlvoChange(e.target.value)
+        );
+
+        document.getElementById('btnAplicarCadenciaAlvo').addEventListener('click', () => {
+          const av = avaliarCadenciaAlvo(state.cadenciaAlvoSeg);
+          aplicarCadenciaAvaliada(av);
+        });
+
+        // Botões de Solução Rápida
+        document.getElementById('btnAutoAjustarLeituras').addEventListener('click', () => {
+          const metricas = calcularMetricasProtocolo();
+          state.numeroLeituras = metricas.leiturasIdeais;
+          updateAll();
+          showToast(
+            `Número de leituras ajustado para ${state.numeroLeituras} (≈ ${fmtNum(metricas.duracaoIdealMin, 1)} min)!`
+          );
+        });
+
+        document.getElementById('btnTravarCiclo3').addEventListener('click', () => {
+          state.cadenciaAlvoSeg = 180;
+          travarCicloRedondo(3.0, false);
+        });
+        document.getElementById('btnTravarCiclo4').addEventListener('click', () => {
+          state.cadenciaAlvoSeg = 240;
+          travarCicloRedondo(4.0, false);
+        });
+        document.getElementById('btnAplicarOD1sCiclo3').addEventListener('click', () => {
+          state.cadenciaAlvoSeg = 180;
+          travarCicloRedondo(3.0, true);
+        });
+
+        // Realinhar placa sequencialmente
+        document.getElementById('btnOrdenarSequencial').addEventListener('click', () => {
+          setSequentialWells(state.numeroPocos);
+          updateAll();
+          showToast(`Poços realinhados de A01 até ${wellIndexToName(state.numeroPocos - 1)}.`);
+        });
+
+        // Restaurar Padrão (39 poços)
+        document.getElementById('btnResetDefaults').addEventListener('click', () => {
+          state.metaTempoMin = 120;
+          state.numeroLeituras = 45;
+          state.tempoAgitacaoSeg = 30;
+          state.delayEntreCiclosSeg = 0;
+          state.odAtivo = true;
+          state.cpsAtivo = true;
+          state.tempoIntegracaoOD = 2.0;
+          state.tempoIntegracaoCPS = 1.0;
+          state.cadenciaAlvoSeg = 180;
+          state.toleranciaMin = 3;
+          state.horaInicio = getCurrentHHMM();
+          setSequentialWells(39);
+          document.getElementById('boxAvisoCiclo3').classList.add('hidden');
+          updateAll();
+          showToast('Parâmetros restaurados para o protocolo padrão (39 poços, 45 leituras).');
+        });
+
+        // Copiar Resumo do Protocolo
+        document.getElementById('btnCopiarProtocolo').addEventListener('click', () => {
+          const metricas = calcularMetricasProtocolo();
+          const inicioSec = parseHoraInicioToSeconds(state.horaInicio);
+          const fimStr = formatSecondsAsClock(inicioSec + metricas.duracaoTotalEquipamentoMin * 60, false);
+
+          const texto = [
+            '=== PROTOCOLO VICTOR X3 (PERKINELMER) ===',
+            `Poços ativos: ${state.numeroPocos} (${getSelectedWellsDescription()})`,
+            `Number of repeats: ${state.numeroLeituras}`,
+            `Shaking duration: ${state.tempoAgitacaoSeg} s`,
+            `Delay between repeats: ${state.delayEntreCiclosSeg} s`,
+            `OD600 Measurement time: ${state.odAtivo ? `${fmtNum(state.tempoIntegracaoOD, 1)} s` : 'Desativado'}`,
+            `CPS Measurement time: ${state.cpsAtivo ? `${fmtNum(state.tempoIntegracaoCPS, 1)} s` : 'Desativado'}`,
+            `Tempo por ciclo: ${fmtNum(metricas.tempoCicloMin, 2)} min (${fmtNum(metricas.tempoCicloSeg, 1)} s)`,
+            `Duração das leituras: ${fmtNum(metricas.duracaoLeiturasMin, 1)} min (${formatarMinutosParaHM(metricas.duracaoLeiturasMin)})`,
+            `Horário previsto: ${state.horaInicio} às ${fimStr}`,
+          ].join('\n');
+
+          copyTextToClipboard(texto, 'Resumo do protocolo copiado para a área de transferência!');
+        });
+
+        // Checkbox vírgula decimal
+        document.getElementById('chkVirgulaDecimal').addEventListener('change', (e) => {
+          state.usarVirgulaDecimal = e.target.checked;
+          const metricas = calcularMetricasProtocolo();
+          renderScheduleTable(metricas);
+        });
+
+        // Copiar Coluna de Tempo (min) para Excel / Prism
+        document.getElementById('btnCopiarColunaTempo').addEventListener('click', () => {
+          const metricas = calcularMetricasProtocolo();
+          const useComma = state.usarVirgulaDecimal;
+          const linhas = ['Tempo_min'];
+
+          for (let ciclo = 1; ciclo <= state.numeroLeituras; ciclo++) {
+            const tempoRelMin = ((ciclo - 1) * metricas.tempoCicloSeg) / 60;
+            linhas.push(fmtNum(tempoRelMin, 2, useComma));
+          }
+
+          copyTextToClipboard(
+            linhas.join('\n'),
+            `Coluna com ${state.numeroLeituras} tempos (min) copiada! Cole direto no Excel ou GraphPad Prism.`
+          );
+        });
+
+        // Baixar Cronograma em .CSV
+        document.getElementById('btnBaixarCsvCronograma').addEventListener('click', () => {
+          const metricas = calcularMetricasProtocolo();
+          const inicioSec = parseHoraInicioToSeconds(state.horaInicio);
+          const useComma = state.usarVirgulaDecimal;
+          const sep = useComma ? ';' : ',';
+          const defasagemCPS1PocoSeg = metricas.varreduraODSeg + metricas.trocaFiltroSeg;
+
+          const csvLines = [
+            ['Ciclo', 'Tempo_Relativo_min', 'Tempo_Relativo_s', 'Horario_OD600', 'Horario_CPS'].join(sep),
+          ];
+
+          for (let ciclo = 1; ciclo <= state.numeroLeituras; ciclo++) {
+            const tempoRelSeg = (ciclo - 1) * metricas.tempoCicloSeg;
+            const tempoRelMin = tempoRelSeg / 60;
+            const clockOD = formatSecondsAsClock(inicioSec + metricas.aquecimentoInicialSeg + tempoRelSeg, true);
+            const clockCPS = formatSecondsAsClock(
+              inicioSec + metricas.aquecimentoInicialSeg + tempoRelSeg + defasagemCPS1PocoSeg,
+              true
+            );
+
+            csvLines.push(
+              [
+                ciclo,
+                fmtNum(tempoRelMin, 2, useComma),
+                fmtNum(tempoRelSeg, 1, useComma),
+                clockOD,
+                clockCPS,
+              ].join(sep)
+            );
+          }
+
+          const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `cronograma_victor_x3_${state.numeroPocos}pocos_${state.numeroLeituras}ciclos.csv`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          showToast('Arquivo .CSV do cronograma baixado com sucesso!');
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 12. PROCESSADOR DE PLANILHAS VICTOR X3 (.XLSX / .XLS / .CSV / .TXT)
+      // -----------------------------------------------------------------------
+      let processedVictorDataset = null;
+      let activePreviewTab = 'od_sub';
+
+      function switchMainView(viewName) {
+        const viewPlanner = document.getElementById('viewPlanner');
+        const viewProcessor = document.getElementById('viewProcessor');
+        const btnPlanner = document.getElementById('btnTabPlanner');
+        const btnProcessor = document.getElementById('btnTabProcessor');
+
+        if (viewName === 'processor') {
+          viewPlanner.classList.add('hidden');
+          viewProcessor.classList.remove('hidden');
+          btnProcessor.className =
+            'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-navy-950 shadow-xs transition cursor-pointer';
+          btnPlanner.className =
+            'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer';
+        } else {
+          viewProcessor.classList.add('hidden');
+          viewPlanner.classList.remove('hidden');
+          btnPlanner.className =
+            'px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-800 text-white shadow-xs transition cursor-pointer';
+          btnProcessor.className =
+            'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-300 hover:text-white transition cursor-pointer';
+        }
+      }
+
+      function normalizeWellCode(raw) {
+        if (!raw) return null;
+        const m = String(raw).trim().toUpperCase().match(/^([A-H])0?(\d{1,2})$/);
+        if (!m) return null;
+        const col = parseInt(m[2], 10);
+        if (col < 1 || col > 12) return null;
+        return `${m[1]}${String(col).padStart(2, '0')}`;
+      }
+
+      function wellSortKey(wellCode) {
+        const r = ROWS.indexOf(wellCode[0]);
+        const c = parseInt(wellCode.slice(1), 10);
+        return r * 100 + c;
+      }
+
+      function parseVictorTimeToSeconds(val) {
+        if (val === null || val === undefined || val === '') return null;
+        if (typeof val === 'number') {
+          // Fração de dia do Excel (ex.: 0.0006324 -> segundos)
+          return val < 1 ? val * 86400 : val;
+        }
+        const str = String(val).trim().replace(',', '.');
+        const parts = str.split(':');
+        if (parts.length === 3) {
+          const h = parseFloat(parts[0]) || 0;
+          const m = parseFloat(parts[1]) || 0;
+          const s = parseFloat(parts[2]) || 0;
+          return h * 3600 + m * 60 + s;
+        }
+        if (parts.length === 2) {
+          const m = parseFloat(parts[0]) || 0;
+          const s = parseFloat(parts[1]) || 0;
+          return m * 60 + s;
+        }
+        const num = parseFloat(str);
+        return Number.isNaN(num) ? null : num;
+      }
+
+      function formatSecToClockWithMs(totalSec) {
+        if (totalSec === null || totalSec === undefined || Number.isNaN(totalSec)) return '';
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${s.toFixed(2).padStart(5, '0')}`;
+      }
+
+      function colIdxToExcelLetter(idx) {
+        let letter = '';
+        let temp = idx + 1;
+        while (temp > 0) {
+          const mod = (temp - 1) % 26;
+          letter = String.fromCharCode(65 + mod) + letter;
+          temp = Math.floor((temp - mod) / 26);
+        }
+        return letter;
+      }
+
+      function parseBlankWellsList(inputStr, availableWells) {
+        const tokens = String(inputStr || '')
+          .split(/[\s,;]+/)
+          .map(normalizeWellCode)
+          .filter(Boolean);
+        const valid = tokens.filter((w) => availableWells.includes(w));
+        return valid.length > 0 ? Array.from(new Set(valid)) : availableWells.slice(0, Math.min(3, availableWells.length));
+      }
+
+      function parseVictorWorkbook(workbook, fileName) {
+        let bestSheetName = null;
+        let headerRowIdx = -1;
+        let sheetRows = null;
+
+        // Procura a aba e a linha de cabeçalho que contém Repeat/Ciclo e Well/Poço
+        for (const sName of workbook.SheetNames) {
+          const ws = workbook.Sheets[sName];
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+          for (let r = 0; r < Math.min(aoa.length, 80); r++) {
+            const rowLower = aoa[r].map((c) => String(c).trim().toLowerCase());
+            const hasRepeat = rowLower.some((c) => c === 'repeat' || c === 'cycle' || c === 'ciclo');
+            const hasWell = rowLower.some((c) => c === 'well' || c === 'pos' || c === 'poço' || c === 'poco');
+            if (hasRepeat && hasWell) {
+              bestSheetName = sName;
+              headerRowIdx = r;
+              sheetRows = aoa;
+              break;
+            }
+          }
+          if (bestSheetName) break;
+        }
+
+        if (!bestSheetName || headerRowIdx < 0) {
+          throw new Error('Não foi possível localizar as colunas "Repeat" e "Well" do Victor X3 neste arquivo.');
+        }
+
+        const headers = sheetRows[headerRowIdx].map((h) => String(h).trim());
+        const headersLower = headers.map((h) => h.toLowerCase());
+
+        const repeatCol = headersLower.findIndex((h) => h === 'repeat' || h === 'cycle' || h === 'ciclo');
+        const wellCol = headersLower.findIndex((h) => h === 'well' || h === 'pos' || h === 'poço' || h === 'poco');
+
+        const odCol = headersLower.findIndex(
+          (h) => h.includes('absorbance') || h.includes('od600') || h.includes('od 600') || h.includes('600 (a)')
+        );
+        const cpsCol = headersLower.findIndex(
+          (h) => h.includes('cps') || h.includes('lum') || h.includes('count') || h.includes('rlu')
+        );
+
+        if (odCol < 0 && cpsCol < 0) {
+          throw new Error('Não foram encontradas colunas de OD600 (Absorbance) ou CPS no arquivo.');
+        }
+
+        // Identifica as colunas de Time imediatamente anteriores a OD600 e CPS
+        const findTimeColBefore = (targetIdx) => {
+          if (targetIdx < 0) return -1;
+          for (let c = targetIdx - 1; c >= 0; c--) {
+            if (headersLower[c].includes('time') || headersLower[c].includes('tempo')) return c;
+          }
+          return headersLower.findIndex((h) => h.includes('time') || h.includes('tempo'));
+        };
+
+        const odTimeCol = findTimeColBefore(odCol);
+        const cpsTimeCol = findTimeColBefore(cpsCol);
+
+        const cyclesSet = new Set();
+        const wellsSet = new Set();
+        const dataMap = new Map(); // `${repeat}|${well}` -> { od, cps, odTimeSec, cpsTimeSec }
+        const rawTableRows = [headers];
+
+        for (let r = headerRowIdx + 1; r < sheetRows.length; r++) {
+          const row = sheetRows[r];
+          if (!row || row.length === 0) continue;
+
+          const repVal = parseInt(row[repeatCol], 10);
+          const wellCode = normalizeWellCode(row[wellCol]);
+          if (Number.isNaN(repVal) || !wellCode) continue;
+
+          rawTableRows.push(row);
+          cyclesSet.add(repVal);
+          wellsSet.add(wellCode);
+
+          const odVal = odCol >= 0 && row[odCol] !== '' ? parseFloat(String(row[odCol]).replace(',', '.')) : null;
+          const cpsVal = cpsCol >= 0 && row[cpsCol] !== '' ? parseFloat(String(row[cpsCol]).replace(',', '.')) : null;
+          const odTimeSec = odTimeCol >= 0 ? parseVictorTimeToSeconds(row[odTimeCol]) : null;
+          const cpsTimeSec = cpsTimeCol >= 0 ? parseVictorTimeToSeconds(row[cpsTimeCol]) : null;
+
+          dataMap.set(`${repVal}|${wellCode}`, {
+            od: Number.isNaN(odVal) ? null : odVal,
+            cps: Number.isNaN(cpsVal) ? null : cpsVal,
+            odTimeSec,
+            cpsTimeSec,
+          });
+        }
+
+        const cycles = Array.from(cyclesSet).sort((a, b) => a - b);
+        const wells = Array.from(wellsSet).sort((a, b) => wellSortKey(a) - wellSortKey(b));
+
+        if (cycles.length === 0 || wells.length === 0) {
+          throw new Error('Nenhuma leitura válida de ciclo/poço encontrada na planilha.');
+        }
+
+        // Calcula intervalo real médio entre ciclos usando os timestamps do 1º poço
+        const firstWell = wells[0];
+        const cycleTimesSec = cycles.map((c) => {
+          const entry = dataMap.get(`${c}|${firstWell}`);
+          return entry?.odTimeSec ?? entry?.cpsTimeSec ?? null;
+        });
+
+        const deltasSec = [];
+        for (let i = 1; i < cycleTimesSec.length; i++) {
+          if (cycleTimesSec[i] !== null && cycleTimesSec[i - 1] !== null) {
+            deltasSec.push(cycleTimesSec[i] - cycleTimesSec[i - 1]);
+          }
+        }
+
+        const avgCycleSec =
+          deltasSec.length > 0 ? deltasSec.reduce((acc, v) => acc + v, 0) / deltasSec.length : 180;
+        const totalDurationMin =
+          cycleTimesSec[0] !== null && cycleTimesSec[cycleTimesSec.length - 1] !== null
+            ? (cycleTimesSec[cycleTimesSec.length - 1] - cycleTimesSec[0]) / 60
+            : ((cycles.length - 1) * avgCycleSec) / 60;
+
+        return {
+          fileName,
+          cycles,
+          wells,
+          dataMap,
+          cycleTimesSec,
+          avgCycleSec,
+          totalDurationMin,
+          rawTableRows,
+        };
+      }
+
+      function computeProcessedMatrices(ds, blankWells) {
+        const odRaw = [];
+        const odSub = [];
+        const cpsRaw = [];
+        const cpsSub = [];
+        const ratioSub = [];
+        const ratioRaw = [];
+        const relTimeMin = [];
+        const clockFirstWell = [];
+
+        const t0 = ds.cycleTimesSec[0] ?? 0;
+
+        ds.cycles.forEach((ciclo, idx) => {
+          const tSec = ds.cycleTimesSec[idx];
+          const relMin = tSec !== null ? (tSec - t0) / 60 : (idx * ds.avgCycleSec) / 60;
+          relTimeMin.push(relMin);
+          clockFirstWell.push(tSec !== null ? formatSecToClockWithMs(tSec) : '');
+
+          const rowOdRaw = ds.wells.map((w) => ds.dataMap.get(`${ciclo}|${w}`)?.od ?? null);
+          const rowCpsRaw = ds.wells.map((w) => ds.dataMap.get(`${ciclo}|${w}`)?.cps ?? null);
+
+          const blankIndices = blankWells.map((bw) => ds.wells.indexOf(bw)).filter((i) => i >= 0);
+
+          const meanOdBlank =
+            blankIndices.length > 0
+              ? blankIndices.reduce((acc, i) => acc + (rowOdRaw[i] ?? 0), 0) / blankIndices.length
+              : 0;
+          const meanCpsBlank =
+            blankIndices.length > 0
+              ? blankIndices.reduce((acc, i) => acc + (rowCpsRaw[i] ?? 0), 0) / blankIndices.length
+              : 0;
+
+          const rowOdSub = rowOdRaw.map((v) => (v !== null ? v - meanOdBlank : null));
+          const rowCpsSub = rowCpsRaw.map((v) => (v !== null ? v - meanCpsBlank : null));
+
+          const rowRatioSub = rowCpsSub.map((cVal, i) => {
+            const oVal = rowOdSub[i];
+            if (cVal === null || oVal === null || Math.abs(oVal) < 1e-9) return 0;
+            return cVal / oVal;
+          });
+
+          const rowRatioRaw = rowCpsRaw.map((cVal, i) => {
+            const oVal = rowOdRaw[i];
+            if (cVal === null || oVal === null || Math.abs(oVal) < 1e-9) return 0;
+            return cVal / oVal;
+          });
+
+          odRaw.push({ ciclo, relMin, clock: clockFirstWell[idx], meanBlank: meanOdBlank, values: rowOdRaw });
+          odSub.push({ ciclo, relMin, clock: clockFirstWell[idx], meanBlank: 0, values: rowOdSub });
+          cpsRaw.push({ ciclo, relMin, clock: clockFirstWell[idx], meanBlank: meanCpsBlank, values: rowCpsRaw });
+          cpsSub.push({ ciclo, relMin, clock: clockFirstWell[idx], meanBlank: 0, values: rowCpsSub });
+          ratioSub.push({ ciclo, relMin, clock: clockFirstWell[idx], meanBlank: 0, values: rowRatioSub });
+          ratioRaw.push({ ciclo, relMin, clock: clockFirstWell[idx], meanBlank: 0, values: rowRatioRaw });
+        });
+
+        return { odRaw, odSub, cpsRaw, cpsSub, ratioSub, ratioRaw, blankWells };
+      }
+
+      function renderProcessorUI() {
+        if (!processedVictorDataset) return;
+        const blankWells = parseBlankWellsList(
+          document.getElementById('inputBlankWells').value,
+          processedVictorDataset.wells
+        );
+        document.getElementById('inputBlankWells').value = blankWells.join(', ');
+
+        const matrices = computeProcessedMatrices(processedVictorDataset, blankWells);
+        processedVictorDataset.matrices = matrices;
+
+        document.getElementById('processorResultsPanel').classList.remove('hidden');
+
+        const nCycles = processedVictorDataset.cycles.length;
+        const nWells = processedVictorDataset.wells.length;
+        const avgSec = processedVictorDataset.avgCycleSec;
+        const avgMin = avgSec / 60;
+        const totalMin = processedVictorDataset.totalDurationMin;
+
+        document.getElementById('procSummaryTitle').textContent =
+          `${nCycles} ciclos × ${nWells} poços extraídos de "${processedVictorDataset.fileName}"`;
+        document.getElementById('procCycleAuditText').textContent =
+          `Cada ciclo de leitura ocorreu a cada ${fmtNum(avgMin, 2)} min (${fmtNum(avgSec, 2)} s) — duração total de ${fmtNum(totalMin, 1)} min (${formatarMinutosParaHM(totalMin)}).`;
+
+        document.getElementById('procKpiCycleMin').textContent = `${fmtNum(avgMin, 2)} min`;
+        document.getElementById('procKpiCycleSec').textContent = `${fmtNum(avgSec, 2)} s / ciclo`;
+        document.getElementById('procKpiTotalDur').textContent = `${fmtNum(totalMin, 1)} min`;
+        document.getElementById('procKpiCyclesCount').textContent = `${nCycles} ciclos`;
+        document.getElementById('procKpiWellsCount').textContent = `${nWells} poços`;
+        document.getElementById('procKpiWellsRange').textContent =
+          `${processedVictorDataset.wells[0]}–${processedVictorDataset.wells[nWells - 1]}`;
+        document.getElementById('procKpiBlanks').textContent = blankWells.join(', ');
+
+        renderProcessorPreviewTable();
+      }
+
+      function renderProcessorPreviewTable() {
+        if (!processedVictorDataset || !processedVictorDataset.matrices) return;
+        const m = processedVictorDataset.matrices;
+
+        document.querySelectorAll('.proc-preview-tab').forEach((btn) => {
+          if (btn.dataset.previewTab === activePreviewTab) {
+            btn.className = 'proc-preview-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white cursor-pointer';
+          } else {
+            btn.className = 'proc-preview-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+          }
+        });
+
+        let selectedRows = m.odSub;
+        let decimals = 4;
+        if (activePreviewTab === 'od_raw') {
+          selectedRows = m.odRaw;
+          decimals = 4;
+        } else if (activePreviewTab === 'cps_sub') {
+          selectedRows = m.cpsSub;
+          decimals = 1;
+        } else if (activePreviewTab === 'cps_raw') {
+          selectedRows = m.cpsRaw;
+          decimals = 1;
+        } else if (activePreviewTab === 'ratio_sub') {
+          selectedRows = m.ratioSub;
+          decimals = 1;
+        }
+
+        const headEl = document.getElementById('procPreviewHead');
+        const bodyEl = document.getElementById('procPreviewBody');
+
+        const wellHeaders = processedVictorDataset.wells
+          .map((w) => {
+            const isBlank = m.blankWells.includes(w);
+            return `<th class="py-2 px-2.5 ${isBlank ? 'bg-amber-100/80 text-amber-950' : ''}">${w}</th>`;
+          })
+          .join('');
+
+        headEl.innerHTML = `
+          <tr>
+            <th class="py-2 px-2.5">Ciclo</th>
+            <th class="py-2 px-2.5">Tempo (min)</th>
+            <th class="py-2 px-2.5">Horário</th>
+            ${wellHeaders}
+          </tr>
+        `;
+
+        bodyEl.innerHTML = selectedRows
+          .map((r) => {
+            const cells = r.values
+              .map((v, idx) => {
+                const isBlank = m.blankWells.includes(processedVictorDataset.wells[idx]);
+                return `<td class="py-1.5 px-2.5 ${isBlank ? 'bg-amber-50/50 text-amber-900' : ''}">${fmtNum(v, decimals, true)}</td>`;
+              })
+              .join('');
+
+            return `
+              <tr class="hover:bg-blue-50/40">
+                <td class="py-1.5 px-2.5 font-bold text-slate-900">${r.ciclo}</td>
+                <td class="py-1.5 px-2.5 font-bold text-navy-800">${fmtNum(r.relMin, 2, true)}</td>
+                <td class="py-1.5 px-2.5 text-slate-500">${r.clock}</td>
+                ${cells}
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      function exportProcessedExcelWorkbook() {
+        if (!processedVictorDataset || !processedVictorDataset.matrices) return;
+        const ds = processedVictorDataset;
+        const m = ds.matrices;
+        const wb = XLSX.utils.book_new();
+
+        const nCycles = ds.cycles.length;
+        const wells = ds.wells;
+
+        // Determina letras das colunas dos poços (Coluna E = índice 4)
+        const blankColLetters = m.blankWells
+          .map((bw) => wells.indexOf(bw))
+          .filter((idx) => idx >= 0)
+          .map((idx) => colIdxToExcelLetter(4 + idx));
+
+        const buildBlankRangeExpr = (excelRow) => {
+          if (blankColLetters.length === 0) return '0';
+          return `AVERAGE(${blankColLetters.map((col) => `$${col}${excelRow}`).join(',')})`;
+        };
+
+        // Helper para construir planilha com Bloco Bruto (linhas 6..5+N) + Bloco Descontado (linhas 9+N..8+2N)
+        const buildMeasurementSheet = (rawRows, subRows, labelTitle, numFmt) => {
+          const aoa = [];
+          aoa.push([`${labelTitle} — Victor X3 (${ds.fileName})`]);
+          aoa.push([
+            `Intervalo médio por ciclo: ${ds.avgCycleSec.toFixed(2)} s (${(ds.avgCycleSec / 60).toFixed(2)} min) | Brancos: ${m.blankWells.join(', ')}`,
+          ]);
+          aoa.push([]);
+          aoa.push([`1. ${labelTitle} — DADOS BRUTOS (Ciclos nas linhas × Poços nas colunas)`]);
+          aoa.push(['Ciclo', 'Horário (1º poço)', 'Tempo Relativo (min)', `Média Branco (${m.blankWells.join(',')})`, ...wells]);
+
+          // Linhas 6 até 5 + nCycles (índices 5 até 4 + nCycles)
+          rawRows.forEach((r, i) => {
+            const excelRow = 6 + i;
+            const blankFormula = buildBlankRangeExpr(excelRow);
+            const rowCells = [
+              { t: 'n', v: r.ciclo },
+              { t: 's', v: r.clock },
+              { t: 'n', v: Number(r.relMin.toFixed(4)), z: '0.00' },
+              { t: 'n', v: r.meanBlank, f: blankFormula, z: numFmt },
+            ];
+            r.values.forEach((val) => {
+              rowCells.push(val !== null ? { t: 'n', v: val, z: numFmt } : { t: 's', v: '' });
+            });
+            aoa.push(rowCells);
+          });
+
+          aoa.push([]);
+          aoa.push([`2. ${labelTitle} — DESCONTADO DO BRANCO (Fórmulas auditáveis)`]);
+          aoa.push(['Ciclo', 'Horário (1º poço)', 'Tempo Relativo (min)', 'Check Branco (=0)', ...wells]);
+
+          const subStartExcelRow = 6 + nCycles + 3;
+          subRows.forEach((r, i) => {
+            const rawExcelRow = 6 + i;
+            const subExcelRow = subStartExcelRow + i;
+            const blankSubFormula = buildBlankRangeExpr(subExcelRow);
+            const blankRawFormula = buildBlankRangeExpr(rawExcelRow);
+
+            const rowCells = [
+              { t: 'n', v: r.ciclo, f: `A${rawExcelRow}` },
+              { t: 's', v: r.clock, f: `B${rawExcelRow}` },
+              { t: 'n', v: Number(r.relMin.toFixed(4)), f: `C${rawExcelRow}`, z: '0.00' },
+              { t: 'n', v: 0, f: blankSubFormula, z: numFmt },
+            ];
+
+            r.values.forEach((val, wIdx) => {
+              const colLet = colIdxToExcelLetter(4 + wIdx);
+              rowCells.push({
+                t: 'n',
+                v: val ?? 0,
+                f: `${colLet}${rawExcelRow}-${blankRawFormula}`,
+                z: numFmt,
+              });
+            });
+            aoa.push(rowCells);
+          });
+
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+          ws['!cols'] = [{ wch: 8 }, { wch: 16 }, { wch: 20 }, { wch: 22 }, ...wells.map(() => ({ wch: 12 }))];
+          return { ws, subStartExcelRow };
+        };
+
+        const odSheetInfo = buildMeasurementSheet(m.odRaw, m.odSub, 'OD600 (Absorbance @ 600 nm)', '0.0000');
+        const cpsSheetInfo = buildMeasurementSheet(m.cpsRaw, m.cpsSub, 'Bioluminescência (CPS)', '#,##0.0');
+
+        // Aba 3: Razão CPS / OD600 (Descontado e Bruto com fórmulas IFERROR)
+        const ratioAoa = [];
+        ratioAoa.push([`Razão CPS / OD600 — Victor X3 (${ds.fileName})`]);
+        ratioAoa.push([
+          `Calculado com fórmulas auditáveis (=SEERRO(CPS!E${cpsSheetInfo.subStartExcelRow}/OD600!E${odSheetInfo.subStartExcelRow}; 0))`,
+        ]);
+        ratioAoa.push([]);
+        ratioAoa.push(['1. RAZÃO CPS / OD600 (SOBRE DADOS DESCONTADOS DO BRANCO)']);
+        ratioAoa.push(['Ciclo', 'Horário (1º poço)', 'Tempo Relativo (min)', `Média Branco (${m.blankWells.join(',')})`, ...wells]);
+
+        m.ratioSub.forEach((r, i) => {
+          const excelRow = 6 + i;
+          const subSrcRow = odSheetInfo.subStartExcelRow + i;
+          const blankFormula = buildBlankRangeExpr(excelRow);
+
+          const rowCells = [
+            { t: 'n', v: r.ciclo, f: `OD600!A${subSrcRow}` },
+            { t: 's', v: r.clock, f: `OD600!B${subSrcRow}` },
+            { t: 'n', v: Number(r.relMin.toFixed(4)), f: `OD600!C${subSrcRow}`, z: '0.00' },
+            { t: 'n', v: 0, f: blankFormula, z: '#,##0.0' },
+          ];
+
+          r.values.forEach((val, wIdx) => {
+            const colLet = colIdxToExcelLetter(4 + wIdx);
+            rowCells.push({
+              t: 'n',
+              v: val ?? 0,
+              f: `IFERROR(CPS!${colLet}${subSrcRow}/OD600!${colLet}${subSrcRow},0)`,
+              z: '#,##0.0',
+            });
+          });
+          ratioAoa.push(rowCells);
+        });
+
+        ratioAoa.push([]);
+        ratioAoa.push(['2. RAZÃO CPS / OD600 (SOBRE DADOS BRUTOS — REFERÊNCIA)']);
+        ratioAoa.push(['Ciclo', 'Horário (1º poço)', 'Tempo Relativo (min)', `Média Branco (${m.blankWells.join(',')})`, ...wells]);
+
+        const ratioRawStartRow = 6 + nCycles + 3;
+        m.ratioRaw.forEach((r, i) => {
+          const rawSrcRow = 6 + i;
+          const excelRow = ratioRawStartRow + i;
+          const blankFormula = buildBlankRangeExpr(excelRow);
+
+          const rowCells = [
+            { t: 'n', v: r.ciclo, f: `OD600!A${rawSrcRow}` },
+            { t: 's', v: r.clock, f: `OD600!B${rawSrcRow}` },
+            { t: 'n', v: Number(r.relMin.toFixed(4)), f: `OD600!C${rawSrcRow}`, z: '0.00' },
+            { t: 'n', v: 0, f: blankFormula, z: '#,##0.0' },
+          ];
+
+          r.values.forEach((val, wIdx) => {
+            const colLet = colIdxToExcelLetter(4 + wIdx);
+            rowCells.push({
+              t: 'n',
+              v: val ?? 0,
+              f: `IFERROR(CPS!${colLet}${rawSrcRow}/OD600!${colLet}${rawSrcRow},0)`,
+              z: '#,##0.0',
+            });
+          });
+          ratioAoa.push(rowCells);
+        });
+
+        const wsRatio = XLSX.utils.aoa_to_sheet(ratioAoa);
+        wsRatio['!cols'] = [{ wch: 8 }, { wch: 16 }, { wch: 20 }, { wch: 22 }, ...wells.map(() => ({ wch: 13 }))];
+
+        // Aba 4: Dados Originais preservados
+        const wsOrig = XLSX.utils.aoa_to_sheet(ds.rawTableRows);
+
+        XLSX.utils.book_append_sheet(wb, odSheetInfo.ws, 'OD600');
+        XLSX.utils.book_append_sheet(wb, cpsSheetInfo.ws, 'CPS');
+        XLSX.utils.book_append_sheet(wb, wsRatio, 'CPS_OD600');
+        XLSX.utils.book_append_sheet(wb, wsOrig, 'Dados_Originais');
+
+        const baseName = ds.fileName.replace(/\.[^/.]+$/, '');
+        XLSX.writeFile(wb, `${baseName}_Processado.xlsx`);
+        showToast(`Planilha "${baseName}_Processado.xlsx" exportada com fórmulas auditáveis!`);
+      }
+
+      function handleVictorFileUpload(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+            processedVictorDataset = parseVictorWorkbook(workbook, file.name);
+
+            const badge = document.getElementById('loadedFileNameBadge');
+            badge.textContent = `Carregado: ${file.name}`;
+            badge.classList.remove('hidden');
+
+            renderProcessorUI();
+            showToast(`Arquivo "${file.name}" processado com sucesso!`);
+          } catch (err) {
+            showToast(`Erro ao ler arquivo: ${err.message}`);
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function attachProcessorEvents() {
+        document.getElementById('btnTabPlanner').addEventListener('click', () => switchMainView('planner'));
+        document.getElementById('btnTabProcessor').addEventListener('click', () => switchMainView('processor'));
+        document.getElementById('btnBackToPlanner').addEventListener('click', () => switchMainView('planner'));
+
+        const fileInput = document.getElementById('inputFileVictor');
+        const dropZone = document.getElementById('dropZoneVictor');
+
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleVictorFileUpload(e.target.files[0]);
+          }
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-navy-800', 'bg-blue-50/70');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+          dropZone.classList.remove('border-navy-800', 'bg-blue-50/70');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-navy-800', 'bg-blue-50/70');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleVictorFileUpload(e.dataTransfer.files[0]);
+          }
+        });
+
+        document.getElementById('btnReprocessBlanks').addEventListener('click', () => {
+          if (!processedVictorDataset) {
+            showToast('Carregue primeiro uma planilha do Victor X3.');
+            return;
+          }
+          renderProcessorUI();
+          showToast('Desconto de branco recalculado!');
+        });
+
+        document.querySelectorAll('.proc-preview-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activePreviewTab = btn.dataset.previewTab;
+            renderProcessorPreviewTable();
+          });
+        });
+
+        document.getElementById('btnDownloadProcessedXlsx').addEventListener('click', exportProcessedExcelWorkbook);
+      }
+
+      // -----------------------------------------------------------------------
+      // 13. INICIALIZAÇÃO APÓS CARREGAMENTO DA PÁGINA
+      // -----------------------------------------------------------------------
+      window.addEventListener('DOMContentLoaded', () => {
+        buildPlateGrid();
+        attachEventListeners();
+        attachProcessorEvents();
+        updateAll();
+      });
+    })();
+  </script>
+</body>
+</html>
